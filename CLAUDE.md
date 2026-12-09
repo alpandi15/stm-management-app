@@ -14,9 +14,10 @@ dipakai **satu orang** — bendahara — di satu komputer. Bukan aplikasi web mu
 mengunci beberapa versi dependensi (lihat `docs/05`). Jangan menaikkan versi yang dikunci.
 
 Status repo: Fase 0–9 selesai — seluruh fitur, dan `npm run dist:win` menghasilkan `.exe`
-dari macOS. Fase 11 (Rincian Kas per Jenis & urutan cetak) dan Fase 12 (Sisa Kas Tahun Sebelumnya
-& Tutup Buku) selesai. Yang tersisa: uji paket di Windows sungguhan (`docs/03` §9) dan Fase 10
-(pengujian & panduan). Lihat `docs/04`.
+dari macOS. Fase 11 (Rincian Kas per Jenis & urutan cetak), Fase 12 (Sisa Kas Tahun Sebelumnya
+& Tutup Buku), dan Fase 10 (pengujian & panduan) selesai. Yang tersisa: uji paket di Windows
+sungguhan (`docs/03` §9), sekaligus mengambil gambar layar pemasangan untuk
+`docs/PANDUAN-PEMASANGAN.md`. Lihat `docs/04`.
 
 ## Dokumen (baca berurutan)
 
@@ -28,6 +29,7 @@ dari macOS. Fase 11 (Rincian Kas per Jenis & urutan cetak) dan Fase 12 (Sisa Kas
 | `docs/04-RENCANA-BUILD.md` | Urutan fase pengerjaan beserta bukti selesai |
 | `docs/05-DUKUNGAN-WINDOWS-7.md` | Kenapa versi tertentu dikunci, polyfill Node 16, cara mengujinya |
 | `docs/STM_KEUANGAN_SPEC_2.md` | Keluarga & status meninggal, nominal/periode per jenis, pecah dari orang tua (ditulis untuk Laravel; pemetaannya di `docs/04`) |
+| `docs/PANDUAN-PEMASANGAN.md`, `docs/PANDUAN-PEMAKAIAN.md` | Panduan cetak untuk bendahara; perbarui bila tombol atau alur di layar berubah |
 
 `docs/02` adalah rujukan utama saat ragu soal perilaku. `docs/01` menang bila menyangkut
 tampilan dan kata-kata di layar.

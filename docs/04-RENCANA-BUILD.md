@@ -20,7 +20,7 @@ membangun UI lewat jendela Electron hanya memperlambat tanpa manfaat.
 | 9 | Electron & pembuatan `.exe` — **selesai di macOS; uji di Windows belum** |
 | 11 | Rincian Kas per Jenis & urutan cetak — **selesai** |
 | 12 | Sisa Kas Tahun Sebelumnya & Tutup Buku — **selesai** |
-| 10 | Pengujian, penyisiran UI, panduan pengguna |
+| 10 | Pengujian, penyisiran UI, panduan pengguna — **selesai; gambar layar pemasangan Windows menyusul** |
 
 Fase 11 dan 12 ditambahkan 9 Desember 2026 atas permintaan pemilik. Keduanya dikerjakan
 sebelum Fase 10, karena Fase 10 menguji dan mendokumentasikan seluruh fitur.
@@ -847,6 +847,31 @@ npm run typecheck && npm run lint && npm test && npm run dist:win
 ```
 
 Keempatnya bersih.
+
+**Hasil (9 Desember 2026):** `typecheck`, `lint`, `npm test` (98 tes), dan `dist:win` bersih;
+`release/` berisi `AplikasiKasSTM-Setup-0.3.4.exe` (ia32 + x64) dan tiga portable.
+
+Sebagian besar tes di tabel sudah ada sejak fase sebelumnya. Fase ini menambal celahnya:
+
+| Berkas | Tambahan |
+| --- | --- |
+| `rupiah.test.ts` | "seribu" hanya di kelompok ribuan (101.000, 1.001.001.001), angka negatif |
+| `tanggal.test.ts` | Minggu melintasi pergantian bulan, termasuk Februari kabisat |
+| `laporan.test.ts` (baru) | Service di atas database sungguhan: ubah/hapus/kembalikan → Pemeriksaan Kas COCOK dan sama dengan Beranda; penyaring metode dan pencarian tidak menggeser Sisa Kas Awal/Akhir; jumlah diubah atau baris dihapus langsung lewat SQL → TIDAK COCOK. Rumus murni tetap di `laporan-rumus.test.ts` |
+| `nomor-bukti.test.ts` | Tidak ditambah; urutan, nomor terhapus, dan 9999 → 10000 sudah teruji |
+| `pin.test.ts` | Urutan yang memuat 0 (012345, 543210), huruf |
+| `kunci.test.ts` (baru) | `bukaKunci` dan `pulihkanPin` lewat database: jeda 1/5/15 menit tersimpan, PIN benar ditolak selama jeda, PIN bukan 6 angka tidak dihitung, kode pemulihan salah ikut dihitung, kode benar mengganti PIN dan membatalkan kode lama |
+
+Panduan: `docs/PANDUAN-PEMASANGAN.md` (syarat SP1, pilihan berkas, SmartScreen dan peringatan
+Windows 7, pengaturan awal bergambar dari `docs/tangkapan-layar/`, letak data, pembaruan,
+pindah komputer, portable dengan `stm-portable.txt`, masalah umum) dan
+`docs/PANDUAN-PEMAKAIAN.md` (membuka, catat masuk/keluar, cetak bulanan, cadangan, salah input,
+Tutup Buku akhir tahun).
+
+**Belum:** gambar layar SmartScreen dan wizard pemasang. Keduanya hanya bisa diambil di
+Windows, bersamaan dengan daftar periksa `docs/03` §9. Nama tombol pemasang ditulis dua bahasa
+karena bahasanya mengikuti Windows. "Penyisiran UI" di tabel tidak punya rincian di bagian ini
+dan tidak dikerjakan terpisah; halaman yang disentuh Fase 11–12 sudah diperiksa di 360px.
 
 ---
 

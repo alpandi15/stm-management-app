@@ -59,3 +59,12 @@ test('terbilangRupiah: huruf besar di awal dan kata rupiah', () => {
   assert.equal(terbilangRupiah(1250000), 'Satu juta dua ratus lima puluh ribu rupiah')
   assert.equal(terbilangRupiah(0), 'Nol rupiah')
 })
+
+test('terbilang: "seribu" hanya untuk ribuan, bukan di kelompok lebih besar; angka negatif', () => {
+  assert.equal(terbilang(101_000), 'seratus satu ribu')
+  assert.equal(terbilang(1_000_000_000), 'satu miliar')
+  assert.equal(terbilang(1_001_001_001), 'satu miliar satu juta seribu satu')
+  assert.equal(terbilang(110_011), 'seratus sepuluh ribu sebelas')
+  assert.equal(terbilang(-65_000), 'minus enam puluh lima ribu')
+  assert.equal(terbilangRupiah(11_265_000), 'Sebelas juta dua ratus enam puluh lima ribu rupiah')
+})

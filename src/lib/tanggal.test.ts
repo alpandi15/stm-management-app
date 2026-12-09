@@ -56,3 +56,12 @@ test('umurTahun menghitung tahun penuh, belum ulang tahun dikurangi satu', () =>
   assert.equal(umurTahun(null), null)
   assert.equal(umurTahun('bukan-tanggal'), null)
 })
+
+test('rentang mingguan melintasi pergantian bulan', () => {
+  // 1 Maret 2026 jatuh pada hari Minggu → masih minggu yang dimulai Senin 23 Februari
+  assert.deepEqual(rentangPeriode('mingguan', '2026-03-01'), { awal: '2026-02-23', akhir: '2026-03-01' })
+  // 30 Juni 2026 hari Selasa → minggu 29 Juni – 5 Juli
+  assert.deepEqual(rentangPeriode('mingguan', '2026-06-30'), { awal: '2026-06-29', akhir: '2026-07-05' })
+  // Minggu kabisat: 29 Februari 2028 hari Selasa
+  assert.deepEqual(rentangPeriode('mingguan', '2028-02-29'), { awal: '2028-02-28', akhir: '2028-03-05' })
+})

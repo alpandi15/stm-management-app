@@ -35,3 +35,12 @@ test('normalisasi kode menerima huruf kecil, spasi, dan tanpa strip', () => {
   assert.equal(normalisasiKode('ABCDE23456'), 'ABCDE-23456')
   assert.equal(normalisasiKode(' abc-de-234-56 '), 'ABCDE-23456')
 })
+
+test('PIN mudah ditebak: urutan yang memuat 0 juga ditolak, huruf ditolak', () => {
+  assert.equal(pinMudahDitebak('000000'), true)
+  assert.equal(pinMudahDitebak('012345'), true)
+  assert.equal(pinMudahDitebak('987654'), true)
+  assert.equal(pinMudahDitebak('543210'), true)
+  assert.equal(pinMudahDitebak('12345a'), true)
+  assert.equal(pinMudahDitebak('890123'), false) // tidak berputar
+})
