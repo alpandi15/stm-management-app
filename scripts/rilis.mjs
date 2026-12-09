@@ -169,7 +169,11 @@ else ok(`${commit.length} perubahan dirangkum dari ${tagSebelumnya ?? 'awal repo
 // ---------- 7. Commit, tag, dorong ----------
 langkah('Menyimpan versi dan tag')
 jalan('git', ['add', 'package.json', 'package-lock.json'])
-jalan('git', ['commit', '-m', `Versi ${versi}`])
+// Versi yang sudah di-commit lebih dulu (mis. lewat `npm version`) tidak meninggalkan perubahan
+// apa pun; `git commit` akan gagal, jadi langsung lanjut ke tag.
+const adaPerubahan = kering || baca('git diff --cached --name-only') !== ''
+if (adaPerubahan) jalan('git', ['commit', '-m', `Versi ${versi}`])
+else info(`package.json sudah ${versi} di commit terakhir; commit versi dilewati`)
 jalan('git', ['tag', '-a', tag, '-m', `Aplikasi Kas STM ${versi}`])
 jalan('git', ['push', 'origin', cabang])
 jalan('git', ['push', 'origin', tag])
