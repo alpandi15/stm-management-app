@@ -15,6 +15,9 @@ import { BilahCetak } from '@/components/keuangan/cetak/BilahCetak'
 import { DokumenRingkas } from '@/components/keuangan/cetak/DokumenRingkas'
 import { DokumenBukuKas } from '@/components/keuangan/cetak/DokumenBukuKas'
 import { DokumenRincianJenis } from '@/components/keuangan/cetak/DokumenRincianJenis'
+import { DokumenTutupBuku } from '@/components/keuangan/cetak/DokumenTutupBuku'
+import { ambilTutupBuku } from '@/server/queries/tutup-buku'
+import { rentangTahunBuku } from '@/lib/sisa-kas'
 import { DokumenPemeriksaan } from '@/components/keuangan/cetak/DokumenPemeriksaan'
 import { Toaster } from '@/components/kerangka/Toaster'
 import '../cetak.css'
@@ -38,10 +41,19 @@ export default async function HalamanCetak({ params, searchParams }: { params: {
 
   const dokumen = params.dokumen
   const info = INFO_DOKUMEN[dokumen]
-  const { periode, rentang, jenisId, metode, penyetor } = bacaParameterLaporan(searchParams)
+  const parameter = bacaParameterLaporan(searchParams)
+  const { periode, jenisId, metode, penyetor } = parameter
+  // Berita Acara Tutup Buku: rentang = tahun buku `?tahun=`, hanya untuk tahun yang ditutup
+  let rentang = parameter.rentang
+  const tahunTutup = Number(searchParams.tahun)
+  const bukuTutup = dokumen === 'tutup-buku' ? ambilTutupBuku(tahunTutup) : null
+  if (dokumen === 'tutup-buku') {
+    if (bukuTutup?.status !== 'ditutup') redirect('/tutup-buku?galat=belum-ditutup')
+    rentang = rentangTahunBuku(tahunTutup, p.tanggalMulai)
+  }
   // Rincian per Jenis mengikuti penyaring Laporan selengkapnya (termasuk penyetor), seperti di layar
   const penyaring: PenyaringLaporan | undefined =
-    dokumen === 'buku-kas' ? undefined : dokumen === 'rincian-jenis' ? { jenisId, metode, penyetor } : { jenisId, metode }
+    dokumen === 'buku-kas' || dokumen === 'tutup-buku' ? undefined : dokumen === 'rincian-jenis' ? { jenisId, metode, penyetor } : { jenisId, metode }
   const laporan = susunLaporan(rentang, penyaring)
   const urut = bacaUrutCetak(searchParams.urut)
   const namaBerkas = namaBerkasDokumen(dokumen, periode, rentang)
@@ -53,17 +65,32 @@ export default async function HalamanCetak({ params, searchParams }: { params: {
       <BilahCetak namaBerkas={namaBerkas} otomatis={otomatis} urut={info.punyaUrutan ? urut : undefined} />
       <main className={`dokumen ${info.orientasi}`}>
         {dokumen === 'ringkas' && <DokumenRingkas laporan={laporan} p={p} />}
-        {dokumen === 'buku-kas' && <DokumenBukuKas baris={semuaCatatanDalamRentang(rentang)} sisaAwal={laporan.ringkasan.sisaAwal} rentang={rentang} urut={urut} p={p} />}
+        {dokumen === 'buku-kas' && (
+          <DokumenBukuKas baris={semuaCatatanDalamRentang(rentang)} sisaAwal={laporan.ringkasan.sisaAwal} asal={laporan.asal} buku={laporan.buku} rentang={rentang} urut={urut} p={p} />
+        )}
         {dokumen === 'rincian-jenis' && (
           <DokumenRincianJenis
             rincian={kelompokkanPerJenis(catatanPerJenisDalamRentang(rentang, penyaring, urut))}
             ringkasan={laporan.ringkasan}
+            asal={laporan.asal}
+            buku={laporan.buku}
             rentang={rentang}
             keteranganPenyaring={kalimatPenyaring({ jenisId, metode, penyetor })}
             p={p}
           />
         )}
         {dokumen === 'pemeriksaan' && <DokumenPemeriksaan pemeriksaan={periksaKas()} laporan={laporan} perubahan={perubahanDalamRentang(rentang, urut)} p={p} />}
+        {dokumen === 'tutup-buku' && bukuTutup && (
+          <DokumenTutupBuku
+            buku={bukuTutup}
+            asal={laporan.asal}
+            rentang={rentang}
+            rincianMasuk={laporan.rincianMasuk}
+            rincianKeluar={laporan.rincianKeluar}
+            peringatan={laporan.buku.berubah.find((w) => w.tahun === tahunTutup) ?? null}
+            p={p}
+          />
+        )}
       </main>
       <Toaster />
     </>

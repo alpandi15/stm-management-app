@@ -99,6 +99,13 @@
       "when": 1793588336526,
       "tag": "0013_nama_sekretaris",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796781824251,
+      "tag": "0014_tutup_buku",
+      "breakpoints": true
     }
   ]
 }

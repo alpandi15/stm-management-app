@@ -2,8 +2,9 @@ import type { PemeriksaanKas, Laporan } from '@/server/services/laporan'
 import type { EntriRiwayat } from '@/server/queries/riwayat'
 import type { Pengaturan } from '@/server/db/schema'
 import { formatRupiah } from '@/lib/rupiah'
-import { formatWaktu } from '@/lib/tanggal'
+import { formatTanggal, formatWaktu, hariLokal } from '@/lib/tanggal'
 import { Kop } from './Kop'
+import { LabelSisaAwal, StatusBukuCetak } from './StatusBukuCetak'
 import { TandaTangan } from './TandaTangan'
 
 const AKSI: Record<EntriRiwayat['aksi'], string> = { buat: 'Dibuat', ubah: 'Diubah', hapus: 'Dihapus', kembalikan: 'Dikembalikan' }
@@ -13,14 +14,25 @@ export function DokumenPemeriksaan({ pemeriksaan, laporan, perubahan, p }: { pem
   return (
     <>
       <Kop namaStm={p.namaStm} alamat={p.alamat} judul="Berita Acara Pemeriksaan Kas" rentang={laporan.rentang} />
+      <StatusBukuCetak buku={laporan.buku} />
       <section>
         <h2 style={{ fontSize: '12pt', margin: '0 0 6pt' }}>Posisi Kas dalam Rentang</h2>
         <table>
           <tbody>
-            <tr><td style={{ width: '60%' }}>Sisa Kas Awal</td><td className="angka">{formatRupiah(r.sisaAwal)}</td></tr>
+            <tr><td style={{ width: '60%' }}><LabelSisaAwal asal={laporan.asal} /></td><td className="angka">{formatRupiah(r.sisaAwal)}</td></tr>
             <tr><td>Uang Masuk</td><td className="angka">{formatRupiah(r.masuk)}</td></tr>
             <tr><td>Uang Keluar</td><td className="angka">{formatRupiah(r.keluar)}</td></tr>
             <tr className="total"><td>Sisa Kas Akhir</td><td className="angka">{formatRupiah(r.sisaAkhir)}</td></tr>
+            <tr>
+              <td>Status buku</td>
+              <td style={{ textAlign: 'right' }}>
+                {laporan.buku.tahun.map((t) => (
+                  <div key={t.tahun}>
+                    {t.tahun}: {t.status === 'ditutup' && t.ditutupPada ? `Ditutup ${formatTanggal(hariLokal(t.ditutupPada))}` : t.status === 'dibuka' ? 'Dibuka kembali' : 'Belum ditutup'}
+                  </div>
+                ))}
+              </td>
+            </tr>
           </tbody>
         </table>
       </section>
@@ -28,7 +40,7 @@ export function DokumenPemeriksaan({ pemeriksaan, laporan, perubahan, p }: { pem
         <h2 style={{ fontSize: '12pt', margin: '0 0 6pt' }}>Pemeriksaan Kas (seluruh pembukuan)</h2>
         <table>
           <tbody>
-            <tr><td style={{ width: '60%' }}>Saldo Awal</td><td className="angka">{formatRupiah(pemeriksaan.saldoAwal)}</td></tr>
+            <tr><td style={{ width: '60%' }}>Sisa kas awal pembukuan — {pemeriksaan.labelSaldoAwal}</td><td className="angka">{formatRupiah(pemeriksaan.saldoAwal)}</td></tr>
             <tr><td>Uang Masuk</td><td className="angka">{formatRupiah(pemeriksaan.masuk)}</td></tr>
             <tr><td>Uang Keluar</td><td className="angka">{formatRupiah(pemeriksaan.keluar)}</td></tr>
             <tr><td>Sisa Kas Seharusnya</td><td className="angka">{formatRupiah(pemeriksaan.seharusnya)}</td></tr>

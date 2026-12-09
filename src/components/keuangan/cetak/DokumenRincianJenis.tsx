@@ -5,7 +5,10 @@ import type { KelompokJenis, RincianKelompok } from '@/lib/rincian-jenis'
 import { kalimatMeninggal } from '@/lib/catatan'
 import { formatRupiah } from '@/lib/rupiah'
 import { formatTanggalPendek, type Rentang } from '@/lib/tanggal'
+import type { InfoBuku } from '@/server/services/laporan'
+import type { AsalSisaAwal } from '@/lib/sisa-kas'
 import { Kop } from './Kop'
+import { LabelSisaAwal, StatusBukuCetak } from './StatusBukuCetak'
 import { TandaTangan } from './TandaTangan'
 
 const kecil = { fontSize: '8.5pt', color: '#6b7280' } as const
@@ -19,12 +22,16 @@ const judulBagian = { fontSize: '12pt', margin: '14pt 0 6pt' } as const
 export function DokumenRincianJenis({
   rincian,
   ringkasan,
+  asal,
+  buku,
   rentang,
   keteranganPenyaring,
   p,
 }: {
   rincian: RincianKelompok<BarisCatatan>
   ringkasan: RingkasanPeriode
+  asal: AsalSisaAwal
+  buku: InfoBuku
   rentang: Rentang
   /** Kalimat penyaring aktif (mis. "Jenis: Santunan · Cara bayar: Tunai"); null bila tanpa penyaring */
   keteranganPenyaring: string | null
@@ -33,6 +40,7 @@ export function DokumenRincianJenis({
   return (
     <>
       <Kop namaStm={p.namaStm} alamat={p.alamat} judul="Rincian Kas per Jenis" rentang={rentang} />
+      <StatusBukuCetak buku={buku} />
       {keteranganPenyaring && <p style={{ margin: '-6pt 0 10pt', fontWeight: 600 }}>Hanya menampilkan: {keteranganPenyaring}</p>}
 
       <BagianArah judul="Uang Masuk" kelompok={rincian.masuk} total={rincian.totalMasuk} kosong="Tidak ada uang masuk dalam rentang ini." />
@@ -59,7 +67,7 @@ export function DokumenRincianJenis({
         <h2 style={judulBagian}>Ringkasan</h2>
         <table>
           <tbody>
-            <tr><td style={{ width: '60%' }}>Sisa Kas Awal</td><td className="angka">{formatRupiah(ringkasan.sisaAwal)}</td></tr>
+            <tr><td style={{ width: '60%' }}><LabelSisaAwal asal={asal} /></td><td className="angka">{formatRupiah(ringkasan.sisaAwal)}</td></tr>
             <tr><td>Uang Masuk</td><td className="angka">{formatRupiah(ringkasan.masuk)}</td></tr>
             <tr><td>Uang Keluar</td><td className="angka">{formatRupiah(ringkasan.keluar)}</td></tr>
             <tr className="total"><td>Sisa Kas Akhir</td><td className="angka">{formatRupiah(ringkasan.sisaAkhir)}</td></tr>

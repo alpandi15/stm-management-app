@@ -6,6 +6,7 @@ import { GalatPengguna } from '@/server/galat'
 import { ambilPengaturan } from '@/server/queries/pengaturan'
 import { nomorBuktiBerikutnya } from './nomor-bukti'
 import { pastikanTidakTerkunci } from './penguncian'
+import { apakahCatatanPindahan } from '@/server/queries/tutup-buku'
 import { catatLog } from './log'
 import { cariDuplikat, periksaKeluargaMilik, periksaNominal, type CatatanMirip } from './aturan-catatan'
 import * as penanda from './penanda-meninggal'
@@ -273,6 +274,9 @@ export function kembalikanCatatan(id: number): Transaksi {
   const lama = ambilTransaksi(id)
   if (!lama) throw new GalatPengguna('Catatan tidak ditemukan.')
   if (!lama.dihapusPada) throw new GalatPengguna('Catatan ini tidak dalam keadaan terhapus.')
+  if (apakahCatatanPindahan(id)) {
+    throw new GalatPengguna('Catatan ini sudah dipindahkan menjadi Sisa Kas Tahun Sebelumnya. Batalkan pemindahannya di halaman Tutup Buku.')
+  }
   tolakBilaOtomatis(lama)
   pastikanTidakTerkunci(lama.tanggal)
 

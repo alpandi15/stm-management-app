@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { db, schema } from '@/server/db'
 import { aksiTerlindungi } from '@/server/auth/session'
 import { ambilPengaturan } from '@/server/queries/pengaturan'
+import { aturKunciCatatan, simpanSisaAwal } from '@/server/services/tutup-buku'
+import { GalatPengguna } from '@/server/galat'
 import { buatKodePemulihan, cocokPin, hashKode, hashPin, pinMudahDitebak } from '@/server/auth/pin'
 import { TEMA, type Tema } from '@/server/db/schema'
 import { skemaNama, skemaPin } from '@/lib/validasi'
@@ -48,15 +50,23 @@ export const simpanIdentitas = aksiTerlindungi(async (input: InputIdentitas) => 
 })
 
 const skemaSaldoAwal = z.object({
-  saldoAwal: z.number({ error: 'Saldo awal belum diisi.' }).int('Saldo awal harus bilangan bulat.').min(-999_999_999_999).max(999_999_999_999),
+  saldoAwal: z.number({ error: 'Sisa kas tahun sebelumnya belum diisi.' }).int('Sisa kas harus bilangan bulat.').min(-999_999_999_999).max(999_999_999_999),
   tanggalMulai: z.string().refine(apakahISO, 'Tanggal mulai tidak dikenali.'),
 })
 
-/** Mengubah saldo awal / tanggal mulai mengubah semua laporan — peringatan ada di layar. */
+/**
+ * Sisa Kas Tahun Sebelumnya (docs/02 §5.8a): mengubahnya mengubah semua laporan — peringatan
+ * ada di layar. Aturannya (terkunci setelah Tutup Buku) di services/tutup-buku.ts.
+ */
 export const simpanSaldoAwal = aksiTerlindungi(async (input: { saldoAwal: number; tanggalMulai: string }) => {
   const h = skemaSaldoAwal.safeParse(input)
   if (!h.success) return pesanZod(h.error)
-  simpan({ saldoAwal: h.data.saldoAwal, tanggalMulai: h.data.tanggalMulai })
+  try {
+    simpanSisaAwal(h.data)
+  } catch (e) {
+    if (e instanceof GalatPengguna) return gagal(e.message, e.field)
+    throw e
+  }
   revalidatePath('/', 'layout')
   return berhasil(undefined)
 })
@@ -94,10 +104,15 @@ export const aturAutoKunci = aksiTerlindungi(async (menit: number) => {
   return berhasil(undefined)
 })
 
-/** Penguncian periode (docs/02 §5.5): null berarti dibuka. */
+/** Kunci Catatan (docs/02 §5.5): null berarti dibuka. Tunduk pada Tutup Buku — lihat services/tutup-buku.ts. */
 export const aturPenguncian = aksiTerlindungi(async (sampai: string | null) => {
   if (sampai !== null && !apakahISO(sampai)) return gagal('Tanggal tidak dikenali.', 'sampai')
-  simpan({ terkunciSampai: sampai })
+  try {
+    aturKunciCatatan(sampai)
+  } catch (e) {
+    if (e instanceof GalatPengguna) return gagal(e.message, e.field)
+    throw e
+  }
   revalidatePath('/', 'layout')
   return berhasil(undefined)
 })

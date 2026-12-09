@@ -3,6 +3,7 @@ import type { Pengaturan } from '@/server/db/schema'
 import { formatRupiah } from '@/lib/rupiah'
 import { GrafikArusKasCetak, GrafikJenisCetak, GrafikSaldoCetak } from './GrafikCetak'
 import { Kop } from './Kop'
+import { LabelSisaAwal, StatusBukuCetak } from './StatusBukuCetak'
 import { TandaTangan } from './TandaTangan'
 
 export function DokumenRingkas({ laporan, p }: { laporan: Laporan; p: Pengaturan }) {
@@ -48,6 +49,7 @@ export function DokumenRingkas({ laporan, p }: { laporan: Laporan; p: Pengaturan
   return (
     <>
       <Kop namaStm={p.namaStm} alamat={p.alamat} judul="Laporan Ringkas Kas" rentang={laporan.rentang} />
+      <StatusBukuCetak buku={laporan.buku} />
       <section>
         <h2 style={{ fontSize: '12pt', margin: '0 0 6pt' }}>Ringkasan</h2>
         <table>
@@ -62,7 +64,7 @@ export function DokumenRingkas({ laporan, p }: { laporan: Laporan; p: Pengaturan
               ] as const
             ).map(([label, nilai]) => (
               <tr key={label} className={label === 'Sisa Kas Akhir' ? 'total' : undefined}>
-                <td style={{ width: '60%' }}>{label}</td>
+                <td style={{ width: '60%' }}>{label === 'Sisa Kas Awal' ? <LabelSisaAwal asal={laporan.asal} /> : label}</td>
                 <td className="angka">{formatRupiah(nilai)}</td>
               </tr>
             ))}

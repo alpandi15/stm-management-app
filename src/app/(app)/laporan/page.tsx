@@ -12,6 +12,10 @@ import { GrafikLaporan } from '@/components/laporan/GrafikLaporan'
 import { PanelRentang } from '@/components/laporan/PanelRentang'
 import { TabelCatatan } from '@/components/keuangan/TabelCatatan'
 import { MenuCetak } from '@/components/laporan/MenuCetak'
+import { StatusBukuLaporan } from '@/components/laporan/StatusBukuLaporan'
+import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { BookCheck } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +34,20 @@ export default async function HalamanLaporan({ searchParams }: { searchParams: R
 
   return (
     <div className="flex flex-col gap-5">
-      <JudulHalaman aksi={<MenuCetak />}>Laporan</JudulHalaman>
+      <JudulHalaman
+        aksi={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button asChild variant="sekunder" ukuran="aksi">
+              <Link href="/tutup-buku">
+                <BookCheck /> Tutup Buku
+              </Link>
+            </Button>
+            <MenuCetak />
+          </div>
+        }
+      >
+        Laporan
+      </JudulHalaman>
 
       <PanelRentang
         periode={periode}
@@ -44,12 +61,15 @@ export default async function HalamanLaporan({ searchParams }: { searchParams: R
         daftarPenyetor={daftarPenyetor()}
       />
 
-      <p className="text-isi text-muted">
-        Menampilkan <span className="font-bold text-text">{kalimatRentang(rentang)}</span>
-      </p>
+      <div className="flex flex-col gap-2">
+        <p className="text-isi text-muted">
+          Menampilkan <span className="font-bold text-text">{kalimatRentang(rentang)}</span>
+        </p>
+        <StatusBukuLaporan buku={laporan.buku} />
+      </div>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Ringkasan">
-        <KartuAngka label="Sisa Kas Awal" nilai={r.sisaAwal} warna="otomatis" />
+        <KartuAngka label="Sisa Kas Awal" nilai={r.sisaAwal} warna="otomatis" keterangan={laporan.asal.ringkas} />
         <KartuAngka label="Uang Masuk" nilai={r.masuk} warna="masuk" />
         <KartuAngka label="Uang Keluar" nilai={r.keluar} warna="keluar" />
         <KartuAngka label="Selisih" nilai={r.selisih} warna="otomatis" />

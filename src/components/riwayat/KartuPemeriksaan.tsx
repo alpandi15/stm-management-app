@@ -29,7 +29,8 @@ export function KartuPemeriksaan({ p }: { p: PemeriksaanKas }) {
         </span>
       </div>
       <div className="mt-4 flex flex-col gap-2">
-        <Baris label="Saldo Awal" nilai={p.saldoAwal} />
+        <Baris label="Sisa Kas Awal Pembukuan" nilai={p.saldoAwal} />
+        <p className="-mt-1 text-ket text-muted">{p.labelSaldoAwal}</p>
         <Baris label="Uang Masuk" nilai={p.masuk} tanda="+" />
         <Baris label="Uang Keluar" nilai={p.keluar} tanda="−" />
         <div className="my-1 border-t border-border" />

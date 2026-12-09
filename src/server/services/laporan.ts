@@ -4,8 +4,11 @@ import { db } from '@/server/db'
 import { transaksi } from '@/server/db/schema'
 import { ambilPengaturan } from '@/server/queries/pengaturan'
 import { semuaLogUrut } from '@/server/queries/riwayat'
-import { deretLaporan, grafikBulanan, rekapPenyetor, rincianPerJenis, ringkasanPeriode, totalDalamRentang, type PenyaringLaporan, type RekapPenyetor, type RincianJenis, type RingkasanPeriode, type TitikLaporan } from './laporan-rumus'
-import { rentangBulanIni, rentangBulanLalu, type Rentang } from '@/lib/tanggal'
+import { formatRupiah } from '@/lib/rupiah'
+import { deretLaporan, grafikBulanan, rekapPenyetor, rincianPerJenis, ringkasanPeriode, totalDalamRentang, totalSebelum, type PenyaringLaporan, type RekapPenyetor, type RincianJenis, type RingkasanPeriode, type TitikLaporan } from './laporan-rumus'
+import { semuaTutupBuku } from '@/server/queries/tutup-buku'
+import { rentangBulanIni, rentangBulanLalu, type Rentang, type TanggalISO } from '@/lib/tanggal'
+import { awalTahun, labelSisaManual, rentangTahunBuku, susunAsalSisaAwal, tahunDalamRentang, tahunDari, type AsalSisaAwal } from '@/lib/sisa-kas'
 
 // Satu-satunya tempat rumus keuangan hidup (docs/02 §6). Beranda, Laporan, Catatan Kas,
 // dan dokumen cetak semuanya memanggil fungsi di sini. Semua penjumlahan lewat agregat SQL.
@@ -36,6 +39,8 @@ export function hitungSisaKas(): number {
 
 export type PemeriksaanKas = {
   saldoAwal: number
+  /** Asal saldo awal, mis. "Sisa kas tahun 2025 (diisi manual)" (docs/02 §5.8a) */
+  labelSaldoAwal: string
   masuk: number
   keluar: number
   /** Saldo awal + masuk − keluar dari tabel transaksi */
@@ -75,12 +80,18 @@ export function periksaKas(): PemeriksaanKas {
     }
   }
 
-  return { saldoAwal, masuk, keluar, seharusnya, sebenarnya: saldoLog, cocok: seharusnya === saldoLog, jumlahLog: entri.length }
+  const tanggalMulai = ambilPengaturan()?.tanggalMulai
+  const labelSaldoAwal = tanggalMulai ? `${labelSisaManual(tanggalMulai)} (diisi manual)` : 'Saldo awal'
+  return { saldoAwal, labelSaldoAwal, masuk, keluar, seharusnya, sebenarnya: saldoLog, cocok: seharusnya === saldoLog, jumlahLog: entri.length }
 }
 
 export type Laporan = {
   rentang: Rentang
   ringkasan: RingkasanPeriode
+  /** Dari mana Sisa Kas Awal berasal (docs/02 §6.2a) */
+  asal: AsalSisaAwal
+  /** Status tahun buku yang disentuh rentang, tanda Sementara, dan peringatan penjaga */
+  buku: InfoBuku
   rincianMasuk: RincianJenis[]
   rincianKeluar: RincianJenis[]
   rekapPenyetor: RekapPenyetor[]
@@ -94,6 +105,8 @@ export function susunLaporan(rentang: Rentang, penyaring?: PenyaringLaporan): La
   return {
     rentang,
     ringkasan: ringkasanPeriode(db, saldoAwal, rentang, penyaring),
+    asal: asalSisaAwal(rentang.awal),
+    buku: infoBuku(rentang),
     rincianMasuk: rincianPerJenis(db, rentang, 'masuk', penyaring),
     rincianKeluar: rincianPerJenis(db, rentang, 'keluar', penyaring),
     rekapPenyetor: rekapPenyetor(db, rentang, penyaring),
@@ -119,4 +132,73 @@ export function dataBeranda(): DataBeranda {
     grafik: grafikBulanan(db, tahun),
     tahun,
   }
+}
+
+// ── Tutup Buku (docs/02 §5.8) ────────────────────────────────────────────────────────────
+
+export type PeringatanBuku = { tahun: number; tercatat: number; sekarang: number; kalimat: string }
+export type StatusTahun = { tahun: number; status: 'ditutup' | 'dibuka' | 'belum'; ditutupPada: number | null }
+export type InfoBuku = { tahun: StatusTahun[]; sementara: number[]; berubah: PeringatanBuku[] }
+
+/**
+ * Penjaga (docs/02 §5.8b butir 8): hitung ulang setiap tahun yang ditutup dan bandingkan
+ * dengan angka beku. Laporan tetap memakai angka hitungan; ini hanya peringatan.
+ */
+export function periksaTutupBuku(): PeringatanBuku[] {
+  const p = ambilPengaturan()
+  if (!p) return []
+  return semuaTutupBuku()
+    .filter((b) => b.status === 'ditutup')
+    .flatMap((b) => {
+      const r = ringkasanPeriode(db, p.saldoAwal, rentangTahunBuku(b.tahun, p.tanggalMulai))
+      const sama = r.sisaAwal === b.sisaAwal && r.masuk === b.masuk && r.keluar === b.keluar && r.sisaAkhir === b.sisaAkhir
+      if (sama) return []
+      return [
+        {
+          tahun: b.tahun,
+          tercatat: b.sisaAkhir,
+          sekarang: r.sisaAkhir,
+          kalimat: `Angka tahun ${b.tahun} berubah setelah Tutup Buku (sisa akhir tercatat ${formatRupiah(b.sisaAkhir)}, sekarang ${formatRupiah(r.sisaAkhir)}). Periksa Riwayat, lalu buka kembali dan tutup ulang buku ${b.tahun}.`,
+        },
+      ]
+    })
+}
+
+/** Status setiap tahun buku yang disentuh rentang — untuk tanda Sementara dan baris Status buku. */
+export function infoBuku(rentang: Rentang): InfoBuku {
+  const p = ambilPengaturan()
+  if (!p) return { tahun: [], sementara: [], berubah: [] }
+  const peta = new Map(semuaTutupBuku().map((b) => [b.tahun, b]))
+  const tahun: StatusTahun[] = tahunDalamRentang(rentang, p.tanggalMulai).map((t) => {
+    const b = peta.get(t)
+    return { tahun: t, status: b ? b.status : 'belum', ditutupPada: b?.status === 'ditutup' ? b.ditutupPada : null }
+  })
+  const dalam = new Set(tahun.map((t) => t.tahun))
+  return {
+    tahun,
+    sementara: tahun.filter((t) => t.status !== 'ditutup').map((t) => t.tahun),
+    berubah: periksaTutupBuku().filter((w) => dalam.has(w.tahun)),
+  }
+}
+
+/** Sisa kas per suatu tanggal (sebelum tanggal itu), tanpa penyaring — sama dengan rumus §6.2. */
+function sisaKasPer(saldoAwal: number, tanggal: TanggalISO): number {
+  const t = totalSebelum(db, tanggal)
+  return saldoAwal + t.masuk - t.keluar
+}
+
+/** Asal Sisa Kas Awal untuk rentang yang dimulai `awal` (docs/02 §6.2a). */
+export function asalSisaAwal(awal: TanggalISO): AsalSisaAwal {
+  const p = ambilPengaturan()
+  if (!p) return { jenis: 'manual', label: 'Sisa kas awal', ringkas: '' }
+  const tahun = tahunDari(awal)
+  const tahunLalu = semuaTutupBuku().find((b) => b.tahun === tahun - 1)
+  return susunAsalSisaAwal({
+    awal,
+    tanggalMulai: p.tanggalMulai,
+    saldoAwal: p.saldoAwal,
+    sisaAwal1Jan: sisaKasPer(p.saldoAwal, awalTahun(tahun)),
+    sisaAwalRentang: sisaKasPer(p.saldoAwal, awal),
+    tahunLaluDitutup: tahunLalu?.status === 'ditutup',
+  })
 }

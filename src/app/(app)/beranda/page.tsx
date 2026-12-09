@@ -1,7 +1,10 @@
 import Link from 'next/link'
 import { Minus, Plus, Users } from 'lucide-react'
 import { wajibSesi } from '@/server/auth/session'
-import { dataBeranda } from '@/server/services/laporan'
+import { dataBeranda, periksaTutupBuku } from '@/server/services/laporan'
+import { tahunBisaDitutup } from '@/server/services/tutup-buku'
+import { hariIni } from '@/lib/tanggal'
+import { tahunDari } from '@/lib/sisa-kas'
 import { catatanTerakhir } from '@/server/queries/transaksi'
 import { formatRupiah } from '@/lib/rupiah'
 import { Button } from '@/components/ui/button'
@@ -11,6 +14,7 @@ import { KartuAngka } from '@/components/laporan/KartuAngka'
 import { KartuSisaKas } from '@/components/beranda/KartuSisaKas'
 import { GrafikBulanan } from '@/components/beranda/GrafikBulanan'
 import { DaftarRingkas } from '@/components/beranda/DaftarRingkas'
+import { PengingatTutupBuku } from '@/components/beranda/PengingatTutupBuku'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,12 +30,16 @@ export default async function HalamanBeranda() {
   await wajibSesi()
   const d = dataBeranda()
   const terakhir = catatanTerakhir(5)
+  // Pengingat hanya untuk tahun yang sudah lewat (mulai 1 Januari), bukan tahun berjalan
+  const bisa = tahunBisaDitutup()
+  const tahunBelumDitutup = bisa !== null && bisa < tahunDari(hariIni()) ? bisa : null
 
   return (
     <div className="flex flex-col gap-6">
       <JudulHalaman>Beranda</JudulHalaman>
 
       <KartuSisaKas sisaKas={d.sisaKas} diperbarui={terakhir[0]?.tanggal ?? null} />
+      <PengingatTutupBuku tahunBelumDitutup={tahunBelumDitutup} peringatan={periksaTutupBuku()} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Button asChild variant="masuk" ukuran="besar">

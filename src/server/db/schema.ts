@@ -278,6 +278,49 @@ export const log = sqliteTable(
   (t) => [index('idx_log_waktu').on(t.dibuatPada)],
 )
 
+/** Status tahun buku (docs/02 §5.8b). Tahun yang belum pernah ditutup tidak punya baris. */
+export const STATUS_BUKU = ['ditutup', 'dibuka'] as const
+export type StatusBuku = (typeof STATUS_BUKU)[number]
+
+/** Satu baris per tahun buku yang pernah ditutup. Angkanya beku saat terakhir ditutup — pembanding, bukan sumber laporan. */
+export const tutupBuku = sqliteTable('tutup_buku', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tahun: integer('tahun').notNull().unique(),
+  status: text('status', { enum: STATUS_BUKU }).notNull(),
+  sisaAwal: integer('sisa_awal').notNull(), // rupiah penuh — semua angka di bawah juga
+  masuk: integer('masuk').notNull(),
+  keluar: integer('keluar').notNull(),
+  sisaAkhir: integer('sisa_akhir').notNull(),
+  jumlahCatatan: integer('jumlah_catatan').notNull(),
+  kasTunai: integer('kas_tunai'), // opsional: hasil hitung uang nyata
+  kasRekening: integer('kas_rekening'),
+  catatan: text('catatan'),
+  ditutupPada: integer('ditutup_pada').notNull(), // unix ms, penutupan terakhir
+  dibukaPada: integer('dibuka_pada'), // unix ms, bila status 'dibuka'
+  alasanBuka: text('alasan_buka'),
+  diubahPada: integer('diubah_pada').notNull(),
+})
+export type TutupBuku = typeof tutupBuku.$inferSelect
+
+export const AKSI_TUTUP_BUKU = ['tutup', 'buka'] as const
+
+/** Jejak setiap tutup/buka — tidak pernah dihapus, sama seperti `log`. */
+export const tutupBukuLog = sqliteTable('tutup_buku_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tahun: integer('tahun').notNull(),
+  aksi: text('aksi', { enum: AKSI_TUTUP_BUKU }).notNull(),
+  data: text('data').notNull(), // JSON: angka beku, uang nyata, alasan
+  dibuatPada: integer('dibuat_pada').notNull(),
+})
+
+/** Catatan uang masuk yang dipindahkan menjadi Sisa Kas Tahun Sebelumnya (docs/02 §5.8c). */
+export const sisaAwalPindahan = sqliteTable('sisa_awal_pindahan', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  transaksiId: integer('transaksi_id').notNull().unique().references(() => transaksi.id),
+  jumlah: integer('jumlah').notNull(), // rupiah penuh, saat dipindah
+  dipindahPada: integer('dipindah_pada').notNull(),
+})
+
 export type Pengaturan = typeof pengaturan.$inferSelect
 export type Jenis = typeof jenis.$inferSelect
 export type Anggota = typeof anggota.$inferSelect

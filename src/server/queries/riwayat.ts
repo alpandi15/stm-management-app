@@ -6,6 +6,7 @@ import { anggota, anggotaKeluarga, jenis, log, transaksi, type AksiLog, type Tra
 import { formatRupiah } from '@/lib/rupiah'
 import { formatTanggal } from '@/lib/tanggal'
 import { URUT_CETAK_BAWAAN, type UrutCetak } from '@/lib/urut-catatan'
+import { idCatatanPindahan } from './tutup-buku'
 
 export const PER_HALAMAN_RIWAYAT = 50
 
@@ -23,6 +24,8 @@ export type EntriRiwayat = {
   perubahan: Perubahan[]
   /** true bila entri hapus dan catatannya masih terhapus → tombol Kembalikan */
   bisaDikembalikan: boolean
+  /** Entri hapus untuk catatan yang dipindahkan menjadi Sisa Kas Tahun Sebelumnya (docs/02 §5.8c) */
+  dipindah: boolean
 }
 
 export type HariRiwayat = { tanggal: string; entri: EntriRiwayat[] }
@@ -102,7 +105,9 @@ export function daftarRiwayat(halaman = 1): { hari: HariRiwayat[]; total: number
       : [],
   )
 
+  const pindahan = idCatatanPindahan()
   const entri: EntriRiwayat[] = baris.map((b) => {
+    const dipindah = b.aksi === 'hapus' && b.transaksiId != null && pindahan.has(b.transaksiId) && masihTerhapus.has(b.transaksiId)
     const lama = bacaJson(b.dataLama)
     const baru = bacaJson(b.dataBaru)
     const acuan = baru ?? lama
@@ -115,7 +120,8 @@ export function daftarRiwayat(halaman = 1): { hari: HariRiwayat[]; total: number
       ringkasan: ringkasanBaris(acuan, namaJenis),
       arah: acuan?.arah ?? null,
       perubahan: b.aksi === 'ubah' && lama && baru ? hitungPerubahan(lama, baru, namaJenis, namaKeluarga, namaAnggota) : [],
-      bisaDikembalikan: b.aksi === 'hapus' && b.transaksiId != null && masihTerhapus.has(b.transaksiId),
+      bisaDikembalikan: !dipindah && b.aksi === 'hapus' && b.transaksiId != null && masihTerhapus.has(b.transaksiId),
+      dipindah,
     }
   })
 
@@ -172,6 +178,7 @@ export function perubahanDalamRentang(rentang: Rentang, urut: UrutCetak = URUT_C
         arah: acuan?.arah ?? null,
         perubahan: b.aksi === 'ubah' && lama && baru ? hitungPerubahan(lama, baru, namaJenis, namaKeluarga, namaAnggota) : [],
         bisaDikembalikan: false,
+        dipindah: false,
       }
     })
 }

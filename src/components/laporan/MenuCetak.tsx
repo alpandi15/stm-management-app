@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Printer } from 'lucide-react'
-import { DOKUMEN, INFO_DOKUMEN } from '@/lib/dokumen'
+import { DOKUMEN_LAPORAN, INFO_DOKUMEN } from '@/lib/dokumen'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
@@ -24,7 +24,7 @@ export function MenuCetak() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-72">
-        {DOKUMEN.map((d) => (
+        {DOKUMEN_LAPORAN.map((d) => (
           <DropdownMenuItem key={d} asChild>
             <Link href={`/cetak/${d}${q ? `?${q}` : ''}`} className="flex-col items-start gap-0 py-2">
               <span className="font-semibold">{INFO_DOKUMEN[d].judul}</span>

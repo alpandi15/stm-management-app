@@ -14,8 +14,8 @@ dipakai **satu orang** — bendahara — di satu komputer. Bukan aplikasi web mu
 mengunci beberapa versi dependensi (lihat `docs/05`). Jangan menaikkan versi yang dikunci.
 
 Status repo: Fase 0–9 selesai — seluruh fitur, dan `npm run dist:win` menghasilkan `.exe`
-dari macOS. Fase 11 (Rincian Kas per Jenis & urutan cetak) selesai. Yang tersisa: Fase 12 (Sisa Kas
-Tahun Sebelumnya & Tutup Buku), uji paket di Windows sungguhan (`docs/03` §9), dan Fase 10
+dari macOS. Fase 11 (Rincian Kas per Jenis & urutan cetak) dan Fase 12 (Sisa Kas Tahun Sebelumnya
+& Tutup Buku) selesai. Yang tersisa: uji paket di Windows sungguhan (`docs/03` §9) dan Fase 10
 (pengujian & panduan). Lihat `docs/04`.
 
 ## Dokumen (baca berurutan)

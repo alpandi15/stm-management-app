@@ -19,7 +19,7 @@ membangun UI lewat jendela Electron hanya memperlambat tanpa manfaat.
 | 8 | Anggota, jenis, pengaturan, cadangan — **selesai** |
 | 9 | Electron & pembuatan `.exe` — **selesai di macOS; uji di Windows belum** |
 | 11 | Rincian Kas per Jenis & urutan cetak — **selesai** |
-| 12 | Sisa Kas Tahun Sebelumnya & Tutup Buku — **rencana** (dikerjakan sebelum Fase 10) |
+| 12 | Sisa Kas Tahun Sebelumnya & Tutup Buku — **selesai** |
 | 10 | Pengujian, penyisiran UI, panduan pengguna |
 
 Fase 11 dan 12 ditambahkan 9 Desember 2026 atas permintaan pemilik. Keduanya dikerjakan
@@ -786,6 +786,37 @@ oleh migrasi.
   - pengingat Beranda muncul pada tanggal sistem 2 Januari 2027;
   - buka kembali dengan PIN salah ditolak;
   - 360px tanpa geser samping.
+
+**Hasil (9 Desember 2026):** `npm test` → 85 tes lulus (8 di `tutup-buku.test.ts`, 8 di
+`sisa-kas.test.ts`, tambahan di `dokumen.test.ts`); `typecheck` dan `lint` bersih. Migrasi 0014
+hanya `CREATE TABLE`.
+
+Uji Electron 22 memakai **data sintetis** yang meniru kasus pemilik, dengan tahun digeser satu ke
+belakang karena tanggal sistem masih Desember 2026: mulai 6 Jan 2025, sisa 2024 Rp 4.250.000
+tercatat sebagai "Penerimaan Lain-lain" (KM-2025-0001), 2025 = tahun yang ditutup, 2026 = tahun
+berjalan. Jadi "Tutup Buku 2026 / Januari 2027" di daftar bukti diuji sebagai "2025 / Januari 2026",
+dan pengingat Beranda diuji lewat tahun 2025 yang belum ditutup (bukan tanggal sistem 2 Jan 2027).
+Database salinan pemilik tidak dipakai; `data/` di repo tidak berisi catatan Lain-lain.
+
+- Pengingat Beranda *"Buku tahun 2025 belum ditutup."* muncul, lalu hilang setelah ditutup.
+- Pindahkan: daftar bawaan menampilkan KM-2025-0001 Rp 4.250.000; pratinjau 0 → 4.250.000, Uang
+  Masuk 2025 14.330.000 → 10.080.000, sisa kas 14.285.000 tetap; Riwayat menandai catatan
+  pindahan; Pemeriksaan Kas *"Sisa kas tahun 2024 (diisi manual)"*, Cocok.
+- Alur tiga langkah: kartu 4.250.000 / 10.080.000 / 3.065.000 / 11.265.000; uang nyata
+  11.200.000 → *"Uang nyata Rp 65.000 lebih sedikit dari catatan."*; tutup ulang tanpa uang
+  nyata juga berhasil. Dua cacat ditemukan dan diperbaiki: layar selesai membaca tahun berikutnya
+  setelah halaman disegarkan (sekarang memakai hasil aksi), dan *"rp"* huruf kecil di langkah 3.
+- Buka kembali: PIN salah → *"PIN salah."*; PIN benar → *Dibuka kembali* beserta alasannya.
+- Berita Acara Tutup Buku 2025: terbilang *"sebelas juta dua ratus enam puluh lima ribu rupiah"*;
+  rincian per jenis menjumlah ke angka beku. Tanda tangan pindah utuh ke halaman 2.
+- Januari 2026: kartu Laporan *"Hasil Tutup Buku 2025"*; Ringkas, Rincian per Jenis, dan
+  Pemeriksaan menulis *"Sisa kas per 1 Januari 2026 — hasil Tutup Buku 2025"* dan
+  *"Sementara — buku tahun 2026 belum ditutup."*
+- Buku Kas 1 Des 2025 – 31 Jan 2026: baris *"Sisa kas akhir 2025 (Tutup Buku 9 Desember 2026)"*
+  dan *"Sisa kas awal 2026"*, saldo berlanjut 11.265.000 → 11.440.000.
+- BA untuk 2026 (belum ditutup) dialihkan ke halaman Tutup Buku dengan pesan.
+- Pengaturan: kartu Saldo Awal hilang; Kunci Catatan tidak bisa dibuka melewati 31 Des 2025.
+- 360px tanpa geser samping di Tutup Buku, Beranda, dan Laporan.
 
 ---
 

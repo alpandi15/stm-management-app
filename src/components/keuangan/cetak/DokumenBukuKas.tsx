@@ -2,30 +2,77 @@ import React from 'react'
 import type { BarisCatatan } from '@/server/queries/transaksi'
 import { kalimatMeninggal } from '@/lib/catatan'
 import type { Pengaturan } from '@/server/db/schema'
-import type { Rentang } from '@/lib/tanggal'
+import type { InfoBuku } from '@/server/services/laporan'
+import type { AsalSisaAwal } from '@/lib/sisa-kas'
+import { tahunDari } from '@/lib/sisa-kas'
 import { formatRupiah } from '@/lib/rupiah'
-import { formatTanggalPendek } from '@/lib/tanggal'
+import { formatTanggal, formatTanggalPendek, hariLokal, type Rentang } from '@/lib/tanggal'
 import { saldoBerjalan } from '@/lib/saldo-berjalan'
 import { URUT_CETAK_BAWAAN, type UrutCetak } from '@/lib/urut-catatan'
 import { Kop } from './Kop'
+import { StatusBukuCetak } from './StatusBukuCetak'
 import { TandaTangan } from './TandaTangan'
+
+type Item =
+  | { jenis: 'catatan'; b: BarisCatatan; saldo: number }
+  | { jenis: 'batas'; kunci: string; teks: string; saldo: number }
 
 /**
  * Buku Kas (lanskap): seluruh catatan dalam rentang dengan kolom saldo berjalan.
  * `baris` HARUS urut tanggal naik — saldo berjalan selalu dihitung dari yang terlama. Pada
  * urutan "terbaru dulu" baris hanya dibalik; saldo per baris tidak berubah (docs/02 §7).
+ * Rentang lintas tahun mendapat baris pemisah "Sisa kas akhir T" / "Sisa kas awal T+1".
  */
-export function DokumenBukuKas({ baris: barisNaik, sisaAwal, rentang, urut = URUT_CETAK_BAWAAN, p }: { baris: BarisCatatan[]; sisaAwal: number; rentang: Rentang; urut?: UrutCetak; p: Pengaturan }) {
+export function DokumenBukuKas({
+  baris: barisNaik,
+  sisaAwal,
+  asal,
+  buku,
+  rentang,
+  urut = URUT_CETAK_BAWAAN,
+  p,
+}: {
+  baris: BarisCatatan[]
+  sisaAwal: number
+  asal: AsalSisaAwal
+  buku: InfoBuku
+  rentang: Rentang
+  urut?: UrutCetak
+  p: Pengaturan
+}) {
   const saldoNaik = saldoBerjalan(sisaAwal, barisNaik)
   const saldoAkhir = saldoNaik.length ? saldoNaik[saldoNaik.length - 1] : sisaAwal
-  const terbalik = urut === 'tanggal-desc'
-  const baris = terbalik ? [...barisNaik].reverse() : barisNaik
-  const saldoBaris = terbalik ? [...saldoNaik].reverse() : saldoNaik
-  const totalMasuk = baris.reduce((a, b) => a + (b.arah === 'masuk' ? b.jumlah : 0), 0)
-  const totalKeluar = baris.reduce((a, b) => a + (b.arah === 'keluar' ? b.jumlah : 0), 0)
+  const statusTahun = new Map(buku.tahun.map((t) => [t.tahun, t]))
+
+  // Susun urut naik: catatan + baris pemisah di setiap pergantian tahun buku
+  const naik: Item[] = []
+  let tahunJalan = tahunDari(rentang.awal)
+  let saldoJalan = sisaAwal
+  const sisipkanBatas = (sampai: number) => {
+    for (; tahunJalan < sampai; tahunJalan++) {
+      const st = statusTahun.get(tahunJalan)
+      if (!st) continue // tahun sebelum pembukuan dimulai
+      const keterangan = st.status === 'ditutup' && st.ditutupPada ? `Tutup Buku ${formatTanggal(hariLokal(st.ditutupPada))}` : 'belum ditutup'
+      naik.push({ jenis: 'batas', kunci: `akhir-${tahunJalan}`, teks: `Sisa kas akhir ${tahunJalan} (${keterangan})`, saldo: saldoJalan })
+      naik.push({ jenis: 'batas', kunci: `awal-${tahunJalan + 1}`, teks: `Sisa kas awal ${tahunJalan + 1}`, saldo: saldoJalan })
+    }
+  }
+  barisNaik.forEach((b, i) => {
+    sisipkanBatas(tahunDari(b.tanggal))
+    saldoJalan = saldoNaik[i]
+    naik.push({ jenis: 'catatan', b, saldo: saldoJalan })
+  })
+  sisipkanBatas(tahunDari(rentang.akhir))
+
+  const item = urut === 'tanggal-desc' ? [...naik].reverse() : naik
+  const totalMasuk = barisNaik.reduce((a, b) => a + (b.arah === 'masuk' ? b.jumlah : 0), 0)
+  const totalKeluar = barisNaik.reduce((a, b) => a + (b.arah === 'keluar' ? b.jumlah : 0), 0)
+  const setoranDari = (it: Item | undefined) => (it?.jenis === 'catatan' ? it.b.setoranId : null)
+  let no = 0
   return (
     <>
       <Kop namaStm={p.namaStm} alamat={p.alamat} judul="Buku Kas" rentang={rentang} />
+      <StatusBukuCetak buku={buku} />
       <table style={{ fontSize: '9.5pt' }} className="buku-kas">
         <thead>
           <tr>
@@ -41,14 +88,27 @@ export function DokumenBukuKas({ baris: barisNaik, sisaAwal, rentang, urut = URU
         </thead>
         <tbody>
           <tr className="total">
-            <td colSpan={7}>Sisa kas awal</td>
+            <td colSpan={7}>
+              {asal.label}
+              {asal.rincian && <div style={{ fontSize: '8.5pt', color: '#6b7280', fontWeight: 400 }}>{asal.rincian}</div>}
+            </td>
             <td className="angka">{formatRupiah(sisaAwal)}</td>
           </tr>
-          {baris.map((b, i) => {
+          {item.map((it, i) => {
+            if (it.jenis === 'batas') {
+              return (
+                <tr key={it.kunci} className="total">
+                  <td colSpan={7}>{it.teks}</td>
+                  <td className="angka">{formatRupiah(it.saldo)}</td>
+                </tr>
+              )
+            }
+            const b = it.b
+            no++
             // Kelompok setoran kolektif: subjudul di baris pertama, subtotal setelah baris terakhir
-            const awalSetoran = b.setoranId && (i === 0 || baris[i - 1].setoranId !== b.setoranId)
-            const akhirSetoran = b.setoranId && (i === baris.length - 1 || baris[i + 1].setoranId !== b.setoranId)
-            const anggotaSetoran = b.setoranId ? baris.filter((x) => x.setoranId === b.setoranId) : []
+            const awalSetoran = b.setoranId && setoranDari(item[i - 1]) !== b.setoranId
+            const akhirSetoran = b.setoranId && setoranDari(item[i + 1]) !== b.setoranId
+            const anggotaSetoran = b.setoranId ? barisNaik.filter((x) => x.setoranId === b.setoranId) : []
             return (
               <React.Fragment key={b.id}>
               {awalSetoran && (
@@ -59,7 +119,7 @@ export function DokumenBukuKas({ baris: barisNaik, sisaAwal, rentang, urut = URU
                 </tr>
               )}
               <tr>
-                <td className="tengah">{i + 1}</td>
+                <td className="tengah">{no}</td>
                 <td className="rapat">{formatTanggalPendek(b.tanggal)}</td>
                 <td className="rapat">{b.noBukti}</td>
                 <td>
@@ -71,7 +131,7 @@ export function DokumenBukuKas({ baris: barisNaik, sisaAwal, rentang, urut = URU
                 <td>{b.namaJenis}</td>
                 <td className="angka">{b.arah === 'masuk' ? formatRupiah(b.jumlah) : ''}</td>
                 <td className="angka">{b.arah === 'keluar' ? formatRupiah(b.jumlah) : ''}</td>
-                <td className="angka">{formatRupiah(saldoBaris[i])}</td>
+                <td className="angka">{formatRupiah(it.saldo)}</td>
               </tr>
               {akhirSetoran && (
                 <tr style={{ background: '#f9fafb' }}>
@@ -85,7 +145,7 @@ export function DokumenBukuKas({ baris: barisNaik, sisaAwal, rentang, urut = URU
             )
           })}
           <tr className="total">
-            <td colSpan={5}>Jumlah · {baris.length} catatan</td>
+            <td colSpan={5}>Jumlah · {barisNaik.length} catatan</td>
             <td className="angka">{formatRupiah(totalMasuk)}</td>
             <td className="angka">{formatRupiah(totalKeluar)}</td>
             <td className="angka">{formatRupiah(saldoAkhir)}</td>

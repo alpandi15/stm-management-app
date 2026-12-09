@@ -172,3 +172,8 @@ export function umurTahun(tanggalLahir: string | null | undefined, acuan: Tangga
   if (a.getMonth() < l.getMonth() || (a.getMonth() === l.getMonth() && a.getDate() < l.getDate())) umur -= 1
   return umur < 0 ? null : umur
 }
+
+/** unix ms → `YYYY-MM-DD` menurut waktu lokal (mis. tanggal sebuah buku ditutup). */
+export function hariLokal(ms: number): TanggalISO {
+  return keISO(new Date(ms))
+}

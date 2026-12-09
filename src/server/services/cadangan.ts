@@ -67,6 +67,8 @@ export type RingkasanBerkas = {
   tanggalAkhir: string | null
   sisaKas: number
   sisaKasTeks: string
+  /** Tahun terakhir yang Tutup Buku di berkas itu; null bila belum ada (atau cadangan lama tanpa tabelnya) */
+  tahunDitutup: number | null
 }
 
 /** Langkah 1–2 pulihkan (docs/02 §8.3): buka read-only, pastikan tabel ada, ringkas isinya. */
@@ -85,7 +87,11 @@ export function periksaBerkasPulihkan(berkas: string): RingkasanBerkas {
       )
       .get() as { n: number; awal: string | null; akhir: string | null; masuk: number; keluar: number }
     const sisaKas = p.saldo_awal + t.masuk - t.keluar
-    return { path: berkas, namaStm: p.nama_stm, jumlahCatatan: t.n, tanggalAwal: t.awal, tanggalAkhir: t.akhir, sisaKas, sisaKasTeks: formatRupiah(sisaKas) }
+    const adaTabelBuku = sumber.prepare("select 1 from sqlite_master where type='table' and name='tutup_buku'").get()
+    const tahunDitutup = adaTabelBuku
+      ? ((sumber.prepare("select max(tahun) t from tutup_buku where status = 'ditutup'").get() as { t: number | null }).t ?? null)
+      : null
+    return { path: berkas, namaStm: p.nama_stm, jumlahCatatan: t.n, tanggalAwal: t.awal, tanggalAkhir: t.akhir, sisaKas, sisaKasTeks: formatRupiah(sisaKas), tahunDitutup }
   } catch (e) {
     if (e instanceof GalatPengguna) throw e
     throw new GalatPengguna('Berkas tidak bisa dibaca sebagai database. Pastikan ini berkas .db dari aplikasi ini.')

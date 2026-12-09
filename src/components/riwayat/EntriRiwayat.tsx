@@ -1,5 +1,6 @@
 'use client'
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
@@ -75,6 +76,15 @@ export function EntriRiwayat({ entri }: { entri: Entri }) {
               </table>
             )}
           </details>
+        )}
+
+        {entri.dipindah && (
+          <p className="mt-2 text-ket text-muted">
+            Dipindah ke sisa kas tahun sebelumnya.{' '}
+            <Link href="/tutup-buku" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Lihat di halaman Tutup Buku
+            </Link>
+          </p>
         )}
 
         {entri.bisaDikembalikan && (

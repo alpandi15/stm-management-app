@@ -157,6 +157,7 @@ export function KartuCadangan({ daftar, namaBawaan }: { daftar: InfoCadangan[]; 
               <p>
                 Sisa uang kas: <span className="angka font-bold">{ringkasan.sisaKasTeks}</span>
               </p>
+              <p>{ringkasan.tahunDitutup ? `Buku terakhir yang ditutup: ${ringkasan.tahunDitutup}` : 'Belum ada buku yang ditutup'}</p>
             </div>
           )}
           <DialogDescription className="text-isi text-muted">

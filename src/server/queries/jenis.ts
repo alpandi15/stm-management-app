@@ -37,3 +37,8 @@ export function semuaJenis(): BarisJenis[] {
 export function ambilJenis(id: number): Jenis | null {
   return db.select().from(jenis).where(eq(jenis.id, id)).get() ?? null
 }
+
+/** Satu jenis menurut kode, mis. PM09 Penerimaan Lain-lain untuk saringan bawaan pemindahan sisa kas. */
+export function ambilJenisMenurutKode(kode: string): Jenis | null {
+  return db.select().from(jenis).where(eq(jenis.kode, kode)).get() ?? null
+}
