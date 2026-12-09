@@ -1,5 +1,6 @@
 import 'server-only'
-import { URUT_BAWAAN, PER_HALAMAN_BAWAAN, type UrutCatatan } from '@/lib/urut-catatan'
+import { URUT_BAWAAN, PER_HALAMAN_BAWAAN, URUT_CETAK_BAWAAN, type UrutCatatan, type UrutCetak } from '@/lib/urut-catatan'
+import { kondisiPenyaring, type PenyaringLaporan } from '@/server/services/laporan-rumus'
 import { and, asc, count, desc, eq, gte, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { db } from '@/server/db'
@@ -227,6 +228,27 @@ export function semuaCatatanDalamRentang(rentang: Rentang): BarisCatatan[] {
   return dariCatatan()
     .where(and(belumDihapus(), gte(transaksi.tanggal, rentang.awal), lte(transaksi.tanggal, rentang.akhir)))
     .orderBy(asc(transaksi.tanggal), asc(transaksi.dibuatPada), asc(transaksi.id))
+    .all()
+}
+
+/**
+ * Catatan dalam rentang untuk Rincian Kas per Jenis (docs/02 §7): uang masuk dulu, lalu
+ * jenis menurut `urutan`, lalu tanggal sesuai pilihan urutan cetak. Penyaringnya memakai
+ * kondisi yang sama persis dengan rumus laporan, supaya subtotal = rincian per jenis.
+ */
+export function catatanPerJenisDalamRentang(rentang: Rentang, penyaring?: PenyaringLaporan, urut: UrutCetak = URUT_CETAK_BAWAAN): BarisCatatan[] {
+  const arah = urut === 'tanggal-desc' ? desc : asc
+  return dariCatatan()
+    .where(and(belumDihapus(), gte(transaksi.tanggal, rentang.awal), lte(transaksi.tanggal, rentang.akhir), kondisiPenyaring(penyaring)))
+    .orderBy(
+      sql`case when ${transaksi.arah} = 'masuk' then 0 else 1 end`,
+      asc(jenis.urutan),
+      asc(jenis.nama),
+      asc(jenis.id),
+      arah(transaksi.tanggal),
+      arah(transaksi.dibuatPada),
+      arah(transaksi.id),
+    )
     .all()
 }
 

@@ -5,6 +5,7 @@ import { db } from '@/server/db'
 import { anggota, anggotaKeluarga, jenis, log, transaksi, type AksiLog, type Transaksi } from '@/server/db/schema'
 import { formatRupiah } from '@/lib/rupiah'
 import { formatTanggal } from '@/lib/tanggal'
+import { URUT_CETAK_BAWAAN, type UrutCetak } from '@/lib/urut-catatan'
 
 export const PER_HALAMAN_RIWAYAT = 50
 
@@ -140,8 +141,12 @@ export function semuaLogUrut(): Array<{ aksi: AksiLog; lama: Transaksi | null; b
     .map((b) => ({ aksi: b.aksi, lama: bacaJson(b.dataLama), baru: bacaJson(b.dataBaru) }))
 }
 
-/** Entri log yang waktunya jatuh dalam rentang tanggal (waktu lokal) — untuk Berita Acara Pemeriksaan. */
-export function perubahanDalamRentang(rentang: Rentang): EntriRiwayat[] {
+/**
+ * Entri log yang waktunya jatuh dalam rentang tanggal (waktu lokal) — untuk Berita Acara
+ * Pemeriksaan. Bawaan terlama dulu, seperti dokumen cetak lain (docs/02 §5.1d1).
+ */
+export function perubahanDalamRentang(rentang: Rentang, urut: UrutCetak = URUT_CETAK_BAWAAN): EntriRiwayat[] {
+  const arah = urut === 'tanggal-desc' ? desc : asc
   const mulai = dariISO(rentang.awal).getTime()
   const akhir = dariISO(rentang.akhir).getTime() + 24 * 60 * 60 * 1000 - 1
   const namaJenis = new Map(db.select({ id: jenis.id, nama: jenis.nama }).from(jenis).all().map((j) => [j.id, j.nama]))
@@ -151,7 +156,7 @@ export function perubahanDalamRentang(rentang: Rentang): EntriRiwayat[] {
     .select()
     .from(log)
     .where(and(gte(log.dibuatPada, mulai), lte(log.dibuatPada, akhir)))
-    .orderBy(asc(log.dibuatPada), asc(log.id))
+    .orderBy(arah(log.dibuatPada), arah(log.id))
     .all()
     .map((b) => {
       const lama = bacaJson(b.dataLama)

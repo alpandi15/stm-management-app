@@ -208,8 +208,10 @@ lagi membalik arah), tersimpan di URL `?urut=`. Di bawah 768px tetap kartu.
 berputar dan "Memuat…" (muncul setelah 100 ms agar halaman instan tidak berkedip). Komputer
 tua bisa butuh 1–2 detik per halaman; tanpa tirai pengguna mengira kliknya tidak masuk.
 
-**Menu** (delapan): Beranda, Catatan Kas, Laporan, Riwayat, Anggota, **Buku Duka**, Jenis Uang,
-Pengaturan. Bilah bawah tetap lima item pertama.
+**Menu** (sembilan): Beranda, Catatan Kas, Laporan, Riwayat, Anggota, **Buku Duka**, Jenis Uang,
+**Tutup Buku**, Pengaturan. Bilah bawah tetap lima item pertama. Tutup Buku (ikon `BookCheck`,
+`/tutup-buku`, Fase 12) di layar sempit dibuka lewat tombol di halaman Laporan dan pengingat di
+Beranda.
 
 **Sidebar kiri tetap** selebar 240px di laptop dan desktop (≥ 1024px), menciut jadi ikon saja
 di tablet 768–1023px (melebar sementara di atas isi halaman saat kursor berada di atasnya, agar
@@ -228,6 +230,7 @@ Isi menu — tujuh item (Jenis Uang dipisah dari Pengaturan atas permintaan pemi
 | `History` | Riwayat | `/riwayat` |
 | `Users` | Anggota | `/anggota` |
 | `Tags` | Jenis Uang | `/jenis` |
+| `BookCheck` | Tutup Buku | `/tutup-buku` |
 | `Settings` | Pengaturan | `/pengaturan` |
 
 Di bilah bawah tetap lima item pertama; Jenis Uang dan Pengaturan lewat ikon di header.
@@ -287,6 +290,11 @@ Urut dari atas:
 4. **Grafik batang 12 bulan** (Recharts) — masuk vs keluar tahun berjalan.
    Sumbu Y memakai rupiah penuh. Tooltip memakai format penuh.
 5. **Lima catatan terakhir** dalam daftar sederhana, dengan tombol *Lihat semua*.
+
+**Pengingat Tutup Buku** (Fase 12): mulai 1 Januari, bila buku tahun lalu belum ditutup, muncul
+banner tenang (warna info) di bawah kartu sisa kas: *"Buku tahun 2026 belum ditutup."* dengan
+tombol **Tutup Buku**. Peringatan penjaga (`docs/02` §5.8b butir 8) memakai banner peringatan
+yang menetap di tempat yang sama.
 
 ### 5.4 Catatan Kas — `/catatan`
 
@@ -357,10 +365,18 @@ Isi laporan:
 3. **Rincian Uang Keluar per Jenis** — sama.
 4. **Daftar Catatan** dalam rentang tersebut.
 
-Tombol **Cetak** di kanan atas membuka pilihan tiga dokumen (§7 di `docs/02`).
+Tombol **Cetak** di kanan atas membuka pilihan empat dokumen (§7 di `docs/02`):
+Laporan Ringkas Kas, Buku Kas, **Rincian Kas per Jenis**, Berita Acara Pemeriksaan Kas.
+Berita Acara Tutup Buku dicetak dari halaman Tutup Buku. Di samping tombol Cetak ada tombol
+**Tutup Buku**.
 
 Di bawah blok ringkasan, teks kecil: *"Sisa Kas Awal dan Akhir menunjukkan uang kas
 sebenarnya, jadi tidak ikut disaring oleh pilihan jenis di atas."*
+
+Kartu **Sisa Kas Awal** memuat asal angkanya sebagai teks kecil di bawah nominal (`docs/02`
+§6.2a), misalnya *"Hasil Tutup Buku 2026"* atau *"Diisi manual — sisa kas tahun 2025"*. Bila
+rentang menyentuh tahun yang belum ditutup, di bawah kalimat penegas rentang ada badge
+**Sementara** dengan keterangan *"Buku tahun 2026 belum ditutup"*.
 
 ### 5.7 Riwayat — `/riwayat`
 
@@ -373,8 +389,13 @@ yang berubah. Perbandingan dihitung di server dan dikirim siap tampil.
 Entri **Dihapus** punya tombol **Kembalikan**.
 
 Di bagian atas, kartu **Pemeriksaan Kas**:
-Saldo Awal + Uang Masuk − Uang Keluar = Sisa Kas Seharusnya, dibandingkan dengan hitungan
-sebenarnya, ditutup badge **Cocok** atau **Tidak Cocok**.
+Sisa Kas Awal Pembukuan + Uang Masuk − Uang Keluar = Sisa Kas Seharusnya, dibandingkan dengan
+hitungan sebenarnya, ditutup badge **Cocok** atau **Tidak Cocok**. Label "Sisa Kas Awal
+Pembukuan" (dulu "Saldo Awal") disertai asalnya, misalnya *"sisa kas tahun 2025, diisi manual"*.
+
+Catatan yang sudah dipindahkan menjadi Sisa Kas Tahun Sebelumnya (`docs/02` §5.8c) tampil
+sebagai **Dihapus** dengan keterangan *"Dipindah ke sisa kas tahun sebelumnya"*. Tombol
+Kembalikan diganti tautan ke halaman Tutup Buku.
 
 ### 5.8 Anggota — `/anggota`
 
@@ -395,12 +416,68 @@ Satu halaman, beberapa kartu bertumpuk. Tanpa tab.
 | Kartu | Isi |
 | --- | --- |
 | **Identitas STM** | Nama, alamat, nama bendahara, nama ketua, nama sekretaris — untuk kop laporan dan blok tanda tangan (ketua dan sekretaris boleh kosong) |
-| **Saldo Awal** | Uang kas sebelum aplikasi ini dipakai, dengan peringatan bahwa mengubahnya mengubah semua laporan |
 | **Jenis Uang Masuk & Keluar** | Daftar jenis, bisa tambah/ubah/nonaktifkan. Jenis bawaan tidak bisa dihapus |
 | **Keamanan** | Ganti PIN, buat ulang kode pemulihan, kunci otomatis setelah 15 menit |
-| **Tutup Pembukuan** | Tutup catatan sampai tanggal tertentu (penguncian periode, `docs/02` §5.5), bisa dibuka lagi |
+| **Kunci Catatan** | Kunci catatan sampai tanggal tertentu (penguncian periode, `docs/02` §5.5), bisa dibuka lagi, tetapi tidak sampai ke tahun yang sudah Tutup Buku. Dulu bernama "Tutup Pembukuan"; diganti supaya tidak tertukar dengan Tutup Buku |
 | **Cadangan Data** | Buat cadangan sekarang, pulihkan dari berkas, daftar cadangan otomatis |
 | **Tentang** | Versi aplikasi, lokasi berkas data, tombol buka foldernya |
+
+Kartu **Saldo Awal** dipindah ke halaman Tutup Buku sebagai **Sisa Kas Tahun Sebelumnya**
+(§5.10, Fase 12).
+
+### 5.10 Tutup Buku — `/tutup-buku`
+
+Keputusan pemilik, 9 Desember 2026. Aturannya di `docs/02` §5.8. Satu halaman, kartu bertumpuk,
+urut dari atas:
+
+1. **Kartu tahun yang bisa ditutup**, misalnya *"Buku 2026"*:
+   - Empat angka: Sisa Kas Awal (dengan asalnya), Uang Masuk, Uang Keluar, Sisa Kas Akhir.
+   - Hasil Pemeriksaan Kas (badge **Cocok** / **Tidak Cocok**).
+   - Tombol utama **Tutup Buku 2026**. Bila tidak cocok, tombol nonaktif dengan kalimat
+     *"Pemeriksaan Kas belum cocok. Periksa Riwayat dulu."* dan tautan ke Riwayat.
+2. **Daftar tahun buku**, terbaru di atas. Setiap baris:
+   - tahun dan badge **Ditutup {tanggal}** / **Dibuka kembali** / **Belum ditutup**;
+   - sisa awal → sisa akhir;
+   - tombol **Cetak Berita Acara** (hanya yang ditutup);
+   - menu **Buka Kembali** (hanya tahun terakhir yang ditutup).
+   - Bila angka berubah setelah ditutup, baris itu memuat peringatan penjaga.
+3. **Sisa Kas Tahun Sebelumnya** (pengganti kartu Saldo Awal di Pengaturan):
+   - Isi: nominal dan tanggal mulai pembukuan, beserta labelnya (*"Sisa kas tahun 2025"*).
+   - Selama belum ada tahun yang ditutup: bisa diubah, dengan peringatan bahwa mengubahnya
+     mengubah semua laporan.
+   - Setelahnya: hanya tampil, dengan kalimat *"Terkunci karena buku 2026 sudah ditutup."*
+4. **Pindahkan dari Catatan Kas**: kartu lipat, hanya selama belum ada tahun yang ditutup.
+   - Judul: *"Sisa tahun lalu terlanjur dicatat sebagai uang masuk?"*
+   - Tombol **Pilih Catatan** membuka modal daftar uang masuk (bawaan disaring ke Lain-lain,
+     bisa dicari) dengan centang.
+   - Lalu pratinjau dampak dan konfirmasi yang menyebut isinya (P6). Contoh: *"Pindahkan
+     KM-2026-0001 Rp 4.250.000 (Lain-lain, 1 Januari 2026) menjadi Sisa Kas Tahun Sebelumnya?
+     Uang Masuk 2026 turun Rp 4.250.000. Sisa kas sekarang tetap Rp 12.300.000."*
+   - Catatan yang sudah dipindah tampil di kartu ini dengan tombol **Batalkan Pemindahan**.
+
+**Alur Tutup Buku:** panel geser dari kanan, tiga langkah, satu pertanyaan per layar (P3).
+
+1. **Periksa angka:** ringkasan tahun dan hasil Pemeriksaan Kas. Bila sebelum 31 Desember,
+   muncul kotak peringatan: *"Catatan bertanggal sampai 31 Desember 2026 tidak bisa ditambah
+   setelah ini, kecuali buku dibuka kembali."*
+2. **Hitung uang nyata (boleh dilewati):**
+   - Dua input rupiah: *Uang tunai di tangan* dan *Uang di rekening* (bukan "saldo", P2).
+   - Selisih langsung tampil dalam kalimat: *"Uang nyata Rp 50.000 lebih sedikit dari catatan."*
+   - Bila ada selisih, tampil saran *"Catat koreksinya dulu supaya buku sesuai uang nyata"*
+     dengan tautan ke form catat. Tombol **Lanjut** tetap aktif.
+   - Kotak *Catatan* (opsional).
+3. **Konfirmasi:** *"Tutup buku 2026 dengan sisa kas Rp 12.300.000? Sisa ini menjadi sisa kas
+   awal 2027, dan catatan tahun 2026 dikunci."* Tombol **Tutup Buku**.
+   - Sesudahnya: layar selesai dengan tombol **Cetak Berita Acara** dan **Kembali**.
+
+**Buka Kembali:** dialog dengan input PIN dan kotak *Alasan* (wajib). Teksnya: *"Buka kembali
+buku 2026? Catatan tahun 2026 bisa diubah lagi. Setelah selesai, tutup ulang bukunya supaya sisa
+kas awal 2027 kembali resmi."*
+
+**Kata-kata** (P2): "Tutup Buku", "Buka Kembali", "Sisa Kas Tahun Sebelumnya", "Uang nyata",
+"Sementara". Jangan memakai "closing", "saldo pembuka", "opening balance", atau "rekonsiliasi".
+Baris di dokumen cetak Buku Kas boleh tetap berjudul kolom "Saldo" seperti sekarang. Cetakan
+dibaca pengurus, dan kolom itu sudah dikenal.
 
 ## 6. Daftar periksa antarmuka
 

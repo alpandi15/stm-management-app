@@ -5,12 +5,22 @@ import type { Pengaturan } from '@/server/db/schema'
 import type { Rentang } from '@/lib/tanggal'
 import { formatRupiah } from '@/lib/rupiah'
 import { formatTanggalPendek } from '@/lib/tanggal'
+import { saldoBerjalan } from '@/lib/saldo-berjalan'
+import { URUT_CETAK_BAWAAN, type UrutCetak } from '@/lib/urut-catatan'
 import { Kop } from './Kop'
 import { TandaTangan } from './TandaTangan'
 
-/** Buku Kas (lanskap): seluruh catatan dalam rentang dengan kolom saldo berjalan. */
-export function DokumenBukuKas({ baris, sisaAwal, rentang, p }: { baris: BarisCatatan[]; sisaAwal: number; rentang: Rentang; p: Pengaturan }) {
-  let saldo = sisaAwal
+/**
+ * Buku Kas (lanskap): seluruh catatan dalam rentang dengan kolom saldo berjalan.
+ * `baris` HARUS urut tanggal naik — saldo berjalan selalu dihitung dari yang terlama. Pada
+ * urutan "terbaru dulu" baris hanya dibalik; saldo per baris tidak berubah (docs/02 §7).
+ */
+export function DokumenBukuKas({ baris: barisNaik, sisaAwal, rentang, urut = URUT_CETAK_BAWAAN, p }: { baris: BarisCatatan[]; sisaAwal: number; rentang: Rentang; urut?: UrutCetak; p: Pengaturan }) {
+  const saldoNaik = saldoBerjalan(sisaAwal, barisNaik)
+  const saldoAkhir = saldoNaik.length ? saldoNaik[saldoNaik.length - 1] : sisaAwal
+  const terbalik = urut === 'tanggal-desc'
+  const baris = terbalik ? [...barisNaik].reverse() : barisNaik
+  const saldoBaris = terbalik ? [...saldoNaik].reverse() : saldoNaik
   const totalMasuk = baris.reduce((a, b) => a + (b.arah === 'masuk' ? b.jumlah : 0), 0)
   const totalKeluar = baris.reduce((a, b) => a + (b.arah === 'keluar' ? b.jumlah : 0), 0)
   return (
@@ -35,7 +45,6 @@ export function DokumenBukuKas({ baris, sisaAwal, rentang, p }: { baris: BarisCa
             <td className="angka">{formatRupiah(sisaAwal)}</td>
           </tr>
           {baris.map((b, i) => {
-            saldo += b.arah === 'masuk' ? b.jumlah : -b.jumlah
             // Kelompok setoran kolektif: subjudul di baris pertama, subtotal setelah baris terakhir
             const awalSetoran = b.setoranId && (i === 0 || baris[i - 1].setoranId !== b.setoranId)
             const akhirSetoran = b.setoranId && (i === baris.length - 1 || baris[i + 1].setoranId !== b.setoranId)
@@ -62,7 +71,7 @@ export function DokumenBukuKas({ baris, sisaAwal, rentang, p }: { baris: BarisCa
                 <td>{b.namaJenis}</td>
                 <td className="angka">{b.arah === 'masuk' ? formatRupiah(b.jumlah) : ''}</td>
                 <td className="angka">{b.arah === 'keluar' ? formatRupiah(b.jumlah) : ''}</td>
-                <td className="angka">{formatRupiah(saldo)}</td>
+                <td className="angka">{formatRupiah(saldoBaris[i])}</td>
               </tr>
               {akhirSetoran && (
                 <tr style={{ background: '#f9fafb' }}>
@@ -79,7 +88,7 @@ export function DokumenBukuKas({ baris, sisaAwal, rentang, p }: { baris: BarisCa
             <td colSpan={5}>Jumlah · {baris.length} catatan</td>
             <td className="angka">{formatRupiah(totalMasuk)}</td>
             <td className="angka">{formatRupiah(totalKeluar)}</td>
-            <td className="angka">{formatRupiah(saldo)}</td>
+            <td className="angka">{formatRupiah(saldoAkhir)}</td>
           </tr>
         </tbody>
       </table>

@@ -18,7 +18,12 @@ membangun UI lewat jendela Electron hanya memperlambat tanpa manfaat.
 | 7 | Cetak — **selesai** |
 | 8 | Anggota, jenis, pengaturan, cadangan — **selesai** |
 | 9 | Electron & pembuatan `.exe` — **selesai di macOS; uji di Windows belum** |
+| 11 | Rincian Kas per Jenis & urutan cetak — **selesai** |
+| 12 | Sisa Kas Tahun Sebelumnya & Tutup Buku — **rencana** (dikerjakan sebelum Fase 10) |
 | 10 | Pengujian, penyisiran UI, panduan pengguna |
+
+Fase 11 dan 12 ditambahkan 9 Desember 2026 atas permintaan pemilik. Keduanya dikerjakan
+sebelum Fase 10, karena Fase 10 menguji dan mendokumentasikan seluruh fitur.
 
 ---
 
@@ -633,6 +638,154 @@ locate the bindings file"; diganti hook `afterPack` `scripts/pasang-native.js` y
 platform/arch target dan diverifikasi ada di kedua paket. **Belum dilakukan** (butuh mesin Windows): daftar
 periksa `docs/03` §9 — pemasangan di komputer bersih, VM Windows 7 SP1 32/64-bit, cetak PDF,
 cadangan, portable dari flash disk.
+
+---
+
+## Fase 11 — Rincian Kas per Jenis & urutan cetak
+
+Tanpa perubahan database. Ketentuan di `docs/02` §5.1d1 dan §7.
+
+```
+src/lib/dokumen.ts                                   # + 'rincian-jenis', nama berkas, punyaUrutan
+src/lib/urut-catatan.ts                              # URUT_CETAK: tanggal-asc | tanggal-desc, bawaan asc
+src/lib/rincian-jenis.ts                             # kelompokkanPerJenis (murni)
+src/lib/saldo-berjalan.ts                            # saldo berjalan dari sisa awal (murni)
+src/server/queries/transaksi.ts                      # catatanPerJenisDalamRentang(rentang, penyaring, urut)
+src/server/queries/riwayat.ts                        # perubahanDalamRentang(rentang, urut)
+src/server/queries/jenis.ts                          # ambilJenis (keterangan penyaring di kop)
+src/components/keuangan/cetak/DokumenRincianJenis.tsx
+src/components/keuangan/cetak/DokumenBukuKas.tsx     # urut terbaru dulu: saldo dihitung naik lalu dibalik
+src/components/keuangan/cetak/BilahCetak.tsx         # pilihan Terlama dulu / Terbaru dulu
+src/app/cetak/[dokumen]/page.tsx
+src/components/laporan/MenuCetak.tsx                 # pilihan dokumen keempat
+```
+
+Pengelompokan per jenis dikerjakan di server: satu query catatan dengan urutan
+`arah (masuk dulu), jenis.urutan, jenis.nama, tanggal, dibuatPada, id` dan penyaring
+`kondisiPenyaring` yang sama dengan rumus laporan. Subtotal dijumlahkan dari baris (bilangan bulat,
+jadi persis), dan tes memastikan hasilnya sama dengan `rincianPerJenis` (`sum()` SQL) untuk rentang
+dan penyaring yang sama.
+
+**Bukti selesai:**
+
+- Tes `rincian-jenis.test.ts` (SQLite in-memory):
+  - subtotal per jenis = `rincianPerJenis`;
+  - jumlah seluruh subtotal masuk/keluar = `ringkasanPeriode` masuk/keluar, dengan dan tanpa
+    penyaring jenis;
+  - catatan di tanggal pertama dan terakhir rentang ikut;
+  - jenis tanpa catatan tidak muncul.
+- Uji Electron 22 dengan sekitar 300 catatan:
+  - `rincian-jenis` potret tercetak via `printToPDF`;
+  - subjudul jenis tidak terpisah dari baris pertamanya di pergantian halaman;
+  - rekap = kartu Laporan;
+  - penyaring satu jenis hanya mencetak jenis itu, dan kalimat "tidak ikut disaring" muncul.
+- Urutan:
+  - bawaan terlama dulu di Buku Kas, Rincian per Jenis, dan daftar perubahan Berita Acara;
+  - *Terbaru dulu* membalik baris, dan saldo berjalan per baris tetap sama dengan versi
+    terlama dulu;
+  - mengganti urutan di halaman Laporan tidak mengubah urutan cetakan.
+
+**Hasil (9 Desember 2026):**
+
+- **Tes.** `npm test` 69 lulus, termasuk:
+  - `rincian-jenis.test.ts` (4 tes, DB sementara, `server-only` di-stub). Subtotal = `rincianPerJenis`
+    dan total = `ringkasanPeriode`, tanpa penyaring maupun dengan penyaring jenis, cara bayar, dan
+    penyetor. Tanggal 1 dan 31 ikut. Catatan terhapus dan catatan di luar rentang tidak ikut. Jenis
+    tanpa catatan tidak muncul. *Terbaru dulu* hanya membalik baris di dalam jenis.
+  - `saldo-berjalan.test.ts`.
+  - Tes penyetor baru di `laporan-rumus.test.ts`.
+- **Pemeriksaan kode.** `typecheck` dan `lint` bersih.
+- **Uji Electron 22** (folder data sementara, 302 catatan Maret 2026 + 1 sebelum + 1 sesudah, `printToPDF` A4,
+  halaman PDF dirender lewat PDFKit lalu diperiksa visual):
+  - **`rincian-jenis`:**
+    - 13 halaman potret; judul kolom berulang di setiap halaman.
+    - Rekap: Masuk Rp 21.500.000 (243), Keluar Rp 4.610.000 (57), Sisa Kas Awal Rp 3.250.000,
+      Sisa Kas Akhir Rp 20.140.000. Semuanya sama dengan kartu Laporan.
+    - Penyaring Santunan: hanya jenis itu, "Hanya menampilkan: Jenis: Santunan Duka / Kemalangan",
+      dan kalimat "tidak ikut disaring" muncul.
+    - Penyaring penyetor: Rp 4.490.000 + Rp 810.000 = Rp 5.300.000 (60 catatan), sama dengan
+      hitungan SQL langsung; Sisa Kas Akhir tetap Rp 20.140.000.
+  - **Buku Kas terbaru dulu:** baris pertama 31 Mar dengan saldo Rp 20.140.000, berikutnya
+    Rp 19.975.000 (= −165.000), dan baris jumlah tetap Rp 20.140.000.
+  - **Bilah cetak:** klik *Terbaru dulu* → URL `urut=tanggal-desc&cetak=0` tanpa dialog cetak,
+    `aria-pressed` berpindah, baris pertama menjadi 31 Mar. Laporan Ringkas tanpa pilihan urutan.
+  - **Menu Cetak:** dari `/laporan?…&urut=tanggal-desc&hal=2&n=50`, keempat tautan cetak tanpa
+    `urut`, `hal`, dan `n`.
+- **Temuan saat uji:**
+  - Baris subtotal bisa terlempar sendirian ke halaman berikutnya. Diperbaiki dengan
+    `.kelompok-jenis tr.total { break-before: avoid }`, dan sudah diverifikasi: subtotal kini
+    membawa baris terakhirnya.
+  - Pada data uji, subjudul jenis tidak pernah jatuh di dasar halaman. Aturan
+    `h3 { break-after: avoid }` terpasang, tetapi kasus itu belum terlihat langsung.
+- **Perbaikan bug lama.** `ringkasanPeriode` tidak menganggap penyetor sebagai penyaring, sehingga
+  Sisa Kas Akhir di Laporan yang disaring per penyetor ikut tersaring (salah). Diperbaiki lewat
+  `adaPenyaring()`, dan ditambah tes.
+- **Sengaja tidak diubah:** Laporan Ringkas dan Berita Acara cetak masih mengabaikan penyaring
+  penyetor (perilaku Fase 7). Rincian per Jenis mengikuti penyaring layar selengkapnya.
+
+---
+
+## Fase 12 — Sisa Kas Tahun Sebelumnya & Tutup Buku
+
+Aturan di `docs/02` §5.8, §5.5, §6.2a, §7. Tampilan di `docs/01` §5.10.
+
+```
+drizzle/0014_tutup_buku.sql                          # tutup_buku, tutup_buku_log, sisa_awal_pindahan
+src/server/db/schema.ts
+src/lib/sisa-kas.ts                                  # label sisa kas tahun sebelumnya & asal (murni)
+src/server/services/tutup-buku.ts                    # tutup, buka kembali, periksaTutupBuku, pindahkan, batalkan
+src/server/services/tutup-buku.test.ts
+src/server/services/laporan.ts                       # asalSisaAwal, status buku untuk cetakan
+src/server/services/penguncian.ts                    # pesan Tutup Buku vs Kunci Catatan
+src/server/services/transaksi.ts                     # kembalikanCatatan menolak catatan pindahan
+src/server/actions/tutup-buku.ts
+src/server/actions/pengaturan.ts                     # simpanSaldoAwal & aturPenguncian tunduk Tutup Buku
+src/app/(app)/tutup-buku/page.tsx
+src/components/tutup-buku/…                          # kartu tahun, daftar tahun, alur 3 langkah, pindahkan
+src/components/keuangan/cetak/DokumenTutupBuku.tsx
+src/components/keuangan/cetak/{DokumenRingkas,DokumenBukuKas,DokumenRincianJenis,DokumenPemeriksaan}.tsx  # label asal, Sementara
+src/components/pengaturan/…                          # hapus KartuSaldoAwal, Tutup Pembukuan → Kunci Catatan
+src/components/beranda/…                             # pengingat & peringatan penjaga
+```
+
+Urutan yang disarankan:
+
+1. Skema dan migrasi.
+2. Service beserta tesnya.
+3. Label asal di laporan dan cetakan yang sudah ada.
+4. Halaman Tutup Buku.
+5. Pindahkan catatan.
+6. Berita Acara Tutup Buku.
+
+**Data pemilik:** sisa tahun lalu sekarang tercatat sebagai catatan "Uang Masuk Lain-lain". Setelah
+fase ini, pindahkan lewat §5.8c **sebelum** menutup buku 2026. Pemindahan tidak dikerjakan otomatis
+oleh migrasi.
+
+**Bukti selesai:**
+
+- Tes `tutup-buku.test.ts` (SQLite in-memory):
+  - menutup T mengisi angka beku = `ringkasanPeriode` tahun T, dan sisa akhir T = Sisa Kas Awal
+    1 Januari T+1;
+  - tahun pertama yang dimulai di tengah tahun memakai `tanggalMulai`;
+  - menutup T+1 sebelum T ditolak; menutup saat Pemeriksaan Kas tidak cocok ditolak;
+  - `terkunciSampai` = 31 Des T, dan catatan bertanggal 31 Des T ditolak sedangkan 1 Jan T+1
+    diterima;
+  - buka kembali hanya tahun terakhir dan menurunkan kunci ke 31 Des T−1;
+  - Kunci Catatan manual tidak bisa dibuka melewati tahun yang ditutup;
+  - `simpanSaldoAwal` ditolak setelah ada tahun ditutup;
+  - penjaga mendeteksi perubahan angka (ubah baris langsung lewat SQL);
+  - pindahkan catatan: sisa kas sekarang tetap, Uang Masuk tahun itu turun, Pemeriksaan Kas
+    COCOK, `kembalikanCatatan` ditolak; batalkan pemindahan mengembalikan semuanya.
+- Uji Electron 22:
+  - pindahkan catatan Lain-lain di database salinan pemilik → sisa kas Beranda tidak berubah;
+  - alur Tutup Buku 2026 tiga langkah, dengan dan tanpa uang nyata;
+  - Berita Acara Tutup Buku tercetak dengan terbilang benar;
+  - laporan Januari 2027 menampilkan *"hasil Tutup Buku 2026"* di kartu dan ketiga cetakan;
+  - Buku Kas Desember 2026 – Januari 2027 memuat baris pemisah tahun;
+  - cetakan rentang 2027 bertanda Sementara;
+  - pengingat Beranda muncul pada tanggal sistem 2 Januari 2027;
+  - buka kembali dengan PIN salah ditolak;
+  - 360px tanpa geser samping.
 
 ---
 

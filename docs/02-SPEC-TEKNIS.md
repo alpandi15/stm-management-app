@@ -199,9 +199,9 @@ export const pengaturan = sqliteTable('pengaturan', {
   namaBendahara: text('nama_bendahara').notNull(),
   namaKetua: text('nama_ketua'),
   namaSekretaris: text('nama_sekretaris'),
-  saldoAwal: integer('saldo_awal').notNull().default(0),
+  saldoAwal: integer('saldo_awal').notNull().default(0), // Sisa Kas Tahun Sebelumnya, per tanggalMulai (§5.8a)
   tanggalMulai: text('tanggal_mulai').notNull(),
-  terkunciSampai: text('terkunci_sampai'),
+  terkunciSampai: text('terkunci_sampai'),          // Kunci Catatan (§5.5), tidak boleh < 31 Des tahun terakhir yang ditutup
   pinHash: text('pin_hash').notNull(),
   pemulihanHash: text('pemulihan_hash').notNull(),
   gagalLogin: integer('gagal_login').notNull().default(0),
@@ -268,6 +268,52 @@ Kolom `arah` di `transaksi` sengaja menduplikasi `jenis.arah`. Laporan tahunan m
 ribuan baris, dan melakukan join hanya untuk mengetahui arah uang adalah beban yang tidak
 perlu. Konsistensinya dijaga di satu tempat — service penyimpanan menyalin ulang nilainya
 dari jenis yang dipilih, bukan menerima dari form.
+
+**Tabel tutup buku** (Fase 12, aturan di §5.8):
+
+```ts
+export const STATUS_BUKU = ['ditutup', 'dibuka'] as const
+
+/** Satu baris per tahun buku yang pernah ditutup. Angkanya beku saat terakhir ditutup. */
+export const tutupBuku = sqliteTable('tutup_buku', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tahun: integer('tahun').notNull().unique(),
+  status: text('status', { enum: STATUS_BUKU }).notNull(),
+  sisaAwal: integer('sisa_awal').notNull(),          // rupiah penuh — semua angka di bawah juga
+  masuk: integer('masuk').notNull(),
+  keluar: integer('keluar').notNull(),
+  sisaAkhir: integer('sisa_akhir').notNull(),
+  jumlahCatatan: integer('jumlah_catatan').notNull(),
+  kasTunai: integer('kas_tunai'),                    // opsional: hasil hitung uang nyata
+  kasRekening: integer('kas_rekening'),              // opsional
+  catatan: text('catatan'),
+  ditutupPada: integer('ditutup_pada').notNull(),    // unix ms, penutupan terakhir
+  dibukaPada: integer('dibuka_pada'),                // unix ms, bila status 'dibuka'
+  alasanBuka: text('alasan_buka'),
+  diubahPada: integer('diubah_pada').notNull(),
+})
+
+/** Jejak setiap tutup/buka — tidak pernah dihapus, sama seperti `log`. */
+export const tutupBukuLog = sqliteTable('tutup_buku_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tahun: integer('tahun').notNull(),
+  aksi: text('aksi', { enum: ['tutup', 'buka'] }).notNull(),
+  data: text('data').notNull(),                      // JSON: angka beku, kas nyata, alasan
+  dibuatPada: integer('dibuat_pada').notNull(),
+})
+
+/** Catatan uang masuk yang dipindahkan menjadi Sisa Kas Tahun Sebelumnya (§5.8c). */
+export const sisaAwalPindahan = sqliteTable('sisa_awal_pindahan', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  transaksiId: integer('transaksi_id').notNull().unique().references(() => transaksi.id),
+  jumlah: integer('jumlah').notNull(),
+  dipindahPada: integer('dipindah_pada').notNull(),
+})
+```
+
+`saldoAwal` sengaja tetap di `pengaturan` dan tidak dipindah ke tabel baru, supaya rumus kumulatif
+§6.2 tidak berubah. Tutup buku tidak menjadi sumber angka laporan. Ia adalah angka beku yang
+**menjaga** bahwa angka itu tidak berubah diam-diam (§5.8b butir 8).
 
 ### 3.4 Migrasi dan seed
 
@@ -493,8 +539,11 @@ per halaman (permintaan pemilik, 1 November 2026):
 - **Catatan Kas** → `dibuat-desc`: yang baru saja dicatat ada di paling atas, seperti bendahara
   menulis di baris berikutnya pada buku manual.
 - **Laporan** (`URUT_BAWAAN_LAPORAN`) → `tanggal-desc`: laporan dibaca menurut tanggal kejadian.
-- **Dokumen cetak** Buku Kas (`semuaCatatanDalamRentang`) → **tanggal naik**, dengan waktu input
-  hanya sebagai pemutus seri bila tanggalnya sama.
+- **Dokumen cetak** (Buku Kas, Rincian Kas per Jenis, daftar perubahan di Berita Acara) →
+  **tanggal naik** (terlama dulu), dengan waktu input hanya sebagai pemutus seri bila tanggalnya
+  sama. Bilah cetak punya pilihan *Terlama dulu / Terbaru dulu* (`?urut=tanggal-asc|tanggal-desc`
+  di URL cetak; lihat §7). Urutan yang sedang dipakai di halaman Laporan **tidak** ikut ke
+  cetakan (keputusan pemilik, 9 Desember 2026).
 
 Pengguna tetap bisa mengganti urutan lewat kepala kolom Tanggal/Dicatat (`?urut=`).
 
@@ -638,6 +687,14 @@ Berbeda dengan versi multi-pengguna, di sini pengguna boleh membuka penguncian s
 ia memang pemilik tunggal datanya. Penguncian di sini berfungsi sebagai pagar terhadap
 kekeliruan, bukan pembatasan wewenang.
 
+**Hubungan dengan Tutup Buku** (§5.8). Di layar, kartu ini bernama **Kunci Catatan**, supaya
+tidak tertukar dengan Tutup Buku. Tutup Buku tahun T mengisi
+`terkunciSampai = max(terkunciSampai, 'T-12-31')`. Kunci Catatan manual **tidak boleh** diatur
+atau dibuka ke tanggal sebelum 31 Desember tahun terakhir yang berstatus `ditutup`. Pesannya:
+*"Buku [T] sudah ditutup. Untuk memperbaiki catatan tahun itu, buka kembali bukunya di halaman
+Tutup Buku."* Pesan di `pastikanTidakTerkunci` menyebut halaman yang benar: Tutup Buku bila
+tanggalnya jatuh di tahun yang ditutup, Pengaturan bila hanya terkena Kunci Catatan.
+
 ### 5.6 Kas minus
 
 Diizinkan disimpan — bendahara kadang menalangi lebih dulu. Tapi munculkan banner
@@ -655,6 +712,107 @@ bisa dibaca ulang dengan cara berbeda di kemudian hari.
 rumus dari tabel `transaksi` melawan pemutaran ulang seluruh log (buat +jumlah, hapus
 −jumlah, kembalikan +jumlah, ubah selisih baru−lama). Karena itu log **tidak boleh
 dihapus atau dipangkas** — ia adalah pembanding independen bagi tabel transaksi.
+
+### 5.8 Sisa kas tahun sebelumnya dan Tutup Buku
+
+Keputusan pemilik, 9 Desember 2026. **Prinsipnya: sisa kas bukan uang masuk.** Sisa kas tidak
+pernah dicatat sebagai catatan kas. Mencatatnya sebagai uang masuk (mis. jenis "Lain-lain")
+membuat Uang Masuk tahun itu terlihat lebih besar dari pemasukan sebenarnya, dan uangnya terhitung
+dua kali bila saldo awal juga terisi. Catatan semacam itu dipindahkan lewat §5.8c.
+
+#### 5.8a Sisa Kas Tahun Sebelumnya
+
+- Disimpan di `pengaturan.saldoAwal`, berlaku per `pengaturan.tanggalMulai`. Artinya: uang kas
+  yang sudah ada saat pembukuan di aplikasi dimulai. Hanya ada **satu** angka manual, untuk tahun
+  buku pertama. Sisa kas tahun-tahun berikutnya selalu hasil hitungan, dibekukan oleh Tutup
+  Buku. Tidak pernah diketik ulang.
+- Diisi di halaman **Tutup Buku** (`docs/01` §5.10). Kartu Saldo Awal di Pengaturan dihapus.
+- `simpanSaldoAwal` **menolak** perubahan selama ada tahun berstatus `ditutup`:
+  *"Sisa kas tahun sebelumnya sudah dipakai untuk Tutup Buku [T]. Buka kembali buku yang sudah
+  ditutup, mulai dari tahun terakhir, bila memang perlu diperbaiki."*
+- `tanggalMulai` mengikuti aturan yang sama, ditambah: tidak boleh lebih lambat dari tanggal
+  catatan (belum dihapus) yang paling awal.
+- **Label** di layar dan cetakan (`lib/sisa-kas.ts`, fungsi murni):
+  - `tanggalMulai` = 1 Januari tahun Y → *"Sisa kas tahun {Y−1} (diisi manual)"*
+  - selain itu → *"Sisa kas per {tanggal mulai}, sebelum pembukuan di aplikasi (diisi manual)"*
+
+#### 5.8b Tutup Buku tahunan
+
+`services/tutup-buku.ts`. Rentang tahun T = `max('T-01-01', tanggalMulai)` s/d `'T-12-31'`.
+
+1. **Tahun yang bisa ditutup** hanya satu: tahun terkecil yang belum `ditutup`, mulai dari tahun
+   `tanggalMulai`, dan ≤ tahun berjalan. Penutupan **berurutan**: 2027 tidak bisa ditutup
+   sebelum 2026.
+2. **Boleh kapan saja.** Bila dijalankan sebelum 31 Desember T, ada peringatan: *"Catatan
+   bertanggal sampai 31 Desember [T] tidak bisa ditambah setelah ini, kecuali buku dibuka
+   kembali."*
+3. **Syarat:** `periksaKas().cocok`. Bila tidak cocok, ditolak: *"Pemeriksaan Kas belum cocok.
+   Periksa Riwayat dulu sebelum menutup buku."*
+4. **Uang nyata (opsional):** `kasTunai`, `kasRekening` (INTEGER ≥ 0, boleh kosong).
+   Selisih = (tunai + rekening) − sisa akhir. Bila ≠ 0, layar menyarankan mencatat koreksi dulu
+   sebagai catatan kas biasa, tapi **tidak memaksa**. Angka uang nyata dan selisihnya tetap
+   tersimpan dan tercetak di Berita Acara Tutup Buku.
+5. **Menutup**, dalam satu transaksi SQLite:
+   - hitung `ringkasanPeriode` untuk rentang tahun T, plus jumlah catatan;
+   - upsert `tutup_buku` (status `ditutup`, angka beku, uang nyata, catatan, `ditutupPada`);
+   - `terkunciSampai = max(terkunciSampai, 'T-12-31')`;
+   - tulis `tutup_buku_log` aksi `tutup`.
+6. **Buka kembali** hanya untuk tahun terakhir yang `ditutup`. Syaratnya:
+   - PIN dimasukkan ulang (bcrypt, sama seperti Ganti PIN);
+   - alasan minimal 5 karakter.
+
+   Status menjadi `dibuka`. Angka beku lama tetap disimpan sampai ditutup ulang.
+   `terkunciSampai` menjadi `'(T−1)-12-31'` bila T−1 berstatus `ditutup`, atau `null` bila tidak.
+   Ditulis `tutup_buku_log` aksi `buka` beserta alasannya. Menutup ulang menimpa angka beku;
+   kedua versi tersimpan di log.
+7. **Kunci Catatan manual** tunduk pada Tutup Buku (§5.5).
+8. **Penjaga.** `periksaTutupBuku()` menghitung ulang `ringkasanPeriode` setiap tahun yang
+   `ditutup` dan membandingkannya dengan angka beku (sisa awal, masuk, keluar, sisa akhir).
+   Bila ada yang berbeda, peringatan menetap muncul di Beranda, halaman Tutup Buku, dan setiap
+   cetakan yang menyentuh tahun itu:
+   *"Angka tahun [T] berubah setelah Tutup Buku (sisa akhir tercatat Rp X, sekarang Rp Y). Periksa
+   Riwayat, lalu buka kembali dan tutup ulang buku [T]."*
+   Penyebab yang mungkin: memulihkan cadangan, atau database diubah di luar aplikasi. Laporan
+   **selalu memakai angka hitungan** (satu sumber kebenaran). Angka beku hanya pembanding, dan
+   isi Berita Acara Tutup Buku.
+
+#### 5.8c Pindahkan catatan ke Sisa Kas Tahun Sebelumnya
+
+Langkah sekali jalan untuk data yang terlanjur dicatat sebagai uang masuk. Hanya tersedia
+**selama belum ada tahun yang `ditutup`**.
+
+1. Bendahara memilih satu atau lebih catatan **uang masuk**. Daftarnya disaring ke jenis
+   "Lain-lain" secara bawaan, dan bisa diganti jenis atau dicari. Catatan yang **tidak bisa**
+   dipilih:
+   - bagian dari setoran kolektif;
+   - catatan biaya kutip otomatis;
+   - induk yang punya biaya kutip.
+
+   Menghapus induk ikut menghapus anaknya, dan itu mengubah sisa kas.
+2. **Pratinjau** sebelum disetujui (P6):
+   - total yang dipindah;
+   - Sisa Kas Tahun Sebelumnya sebelum → sesudah;
+   - Uang Masuk tahun itu sebelum → sesudah;
+   - Sisa kas sekarang sebelum = sesudah (**tidak berubah**).
+
+   Bila tanggal catatan lebih lambat dari `tanggalMulai`, ada kalimat bahwa sisa kas untuk
+   rentang di antaranya ikut naik. Bila `tanggalMulai` jatuh di tahun yang sama tapi bukan
+   1 Januari, dan tidak ada catatan sebelum 1 Januari, ditawarkan centang *"Jadikan tanggal mulai
+   pembukuan 1 Januari [Y]"*. Dengan begitu labelnya menjadi "Sisa kas tahun [Y−1]".
+3. **Menjalankan**, dalam satu transaksi SQLite:
+   - `saldoAwal += Σ jumlah`;
+   - setiap catatan dihapus lewat `hapusCatatan` biasa (log `hapus` tertulis);
+   - baris `sisa_awal_pindahan` disisipkan.
+4. `kembalikanCatatan` **menolak** catatan yang ada di `sisa_awal_pindahan`: *"Catatan ini sudah
+   dipindahkan menjadi Sisa Kas Tahun Sebelumnya. Batalkan pemindahannya di halaman Tutup Buku."*
+5. **Batalkan pemindahan** (juga hanya selama belum ada tahun yang `ditutup`), dalam satu
+   transaksi:
+   - `saldoAwal −= jumlah`;
+   - `kembalikanCatatan`;
+   - hapus baris `sisa_awal_pindahan`.
+6. Pemeriksaan Kas tetap COCOK. Pemutaran log dimulai dari `saldoAwal` yang baru, lalu
+   `buat +x` dan `hapus −x` saling meniadakan. Rumus tabel juga tidak lagi menghitung x sebagai
+   masuk.
 
 ## 6. Laporan
 
@@ -695,9 +853,31 @@ Hasilnya diubah ke `'yyyy-MM-dd'` sebelum dipakai di query.
 | Rincian per jenis | `groupBy(jenisId)` dengan `sum(jumlah)` dan `count()` |
 | Persentase | nilai ÷ total arah tersebut; **bila total 0 maka 0** |
 
-Sisa Kas Awal dan Akhir sengaja mengabaikan penyaring jenis, metode, dan pencarian,
+Sisa Kas Awal dan Akhir sengaja mengabaikan penyaring jenis, metode, penyetor, dan pencarian
+(`adaPenyaring()`; penyetor sempat terlewat sampai 9 Desember 2026),
 karena keduanya menggambarkan posisi uang yang sebenarnya — bukan irisan yang sedang
 dilihat. Perbedaan ini harus dijelaskan di layar (lihat `docs/01` §5.6).
+
+`saldoAwal` di rumus Sisa Kas Awal adalah Sisa Kas Tahun Sebelumnya (§5.8a). Rumusnya tetap
+kumulatif dari tanggal mulai pembukuan, juga setelah ada Tutup Buku.
+
+### 6.2a Asal sisa kas awal
+
+Setiap tempat yang menampilkan Sisa Kas Awal (kartu Laporan, ketiga cetakan laporan) juga
+menampilkan **asalnya**. `asalSisaAwal(awal)` di `services/laporan.ts` menghasilkan
+`{ jenis, label, rincian? }`. Angkanya tetap dari rumus §6.2. Fungsi ini hanya menjelaskan.
+
+| Keadaan (Y = tahun `awal`) | Label |
+| --- | --- |
+| `awal` ≤ `tanggalMulai` | Label manual §5.8a |
+| `awal` = `Y-01-01`, buku Y−1 `ditutup` | *"Sisa kas per 1 Januari Y — hasil Tutup Buku Y−1"* |
+| `awal` di tengah tahun, buku Y−1 `ditutup` | *"Sisa kas per {awal}"*, rincian: *"Sisa akhir Y−1 (Tutup Buku) Rp X + selisih 1 Jan – {awal−1} Rp Z"* |
+| `awal` = `Y-01-01`, buku Y−1 belum ditutup | *"Sisa kas per 1 Januari Y — dihitung dari catatan, buku Y−1 belum ditutup"* |
+| selain itu | *"Sisa kas per {awal}"*, rincian: *"{label manual} Rp S + selisih {tanggalMulai} – {awal−1} Rp Z"* |
+
+**Tanda "Sementara".** Bila rentang menyentuh tahun yang belum `ditutup`, cetakan memuat satu
+baris kecil di bawah kop: *"Sementara — buku tahun [T] belum ditutup."* Peringatan penjaga
+§5.8b butir 8 menggantikan tanda ini bila angka tahun yang sudah ditutup ternyata berubah.
 
 Semua penjumlahan memakai agregat SQL (`sum()`, `count()`), bukan mengambil seluruh baris
 lalu menjumlahkan di JavaScript.
@@ -710,6 +890,11 @@ galat paling sering di aplikasi keuangan, dan tidak akan terlihat sampai tutup b
 
 Uji juga minggu yang melintasi pergantian bulan dan tahun (misalnya 29 Desember 2025 –
 4 Januari 2026).
+
+Untuk Tutup Buku (§5.8): sisa akhir T = Sisa Kas Awal rentang 1 Januari T+1. Catatan bertanggal
+31 Desember dan 1 Januari jatuh di tahun yang benar. Tahun pertama yang dimulai di tengah tahun
+memakai `tanggalMulai` sebagai awal rentangnya. Pemindahan §5.8c tidak mengubah sisa kas
+sekarang, dan Pemeriksaan Kas tetap COCOK sesudahnya.
 
 ## 7. Cetak
 
@@ -725,9 +910,59 @@ PDF**, sehingga pengguna bisa menyimpan PDF tanpa kode tambahan.
 | --- | --- | --- |
 | `ringkas` | Kop, ringkasan, rincian per jenis, blok tanda tangan | Potret |
 | `buku-kas` | Kop, daftar seluruh catatan dalam rentang dengan kolom saldo berjalan | Lanskap |
+| `rincian-jenis` | Kop, catatan dikelompokkan per jenis dengan subtotal, rekap, tanda tangan | Potret |
 | `pemeriksaan` | Kop, hasil pemeriksaan kas, daftar perubahan dalam rentang, tanda tangan | Potret |
+| `tutup-buku` | Berita Acara Tutup Buku satu tahun (`?tahun=T`) | Potret |
 
 Ketentuan:
+
+- **Sisa kas awal selalu menyebut asalnya** (§6.2a), dan tanda "Sementara" atau peringatan
+  penjaga dicetak di bawah kop bila berlaku:
+  - **Ringkas:** baris Sisa Kas Awal memakai label asal, dan rinciannya sebagai baris kecil
+    di bawahnya.
+  - **Buku Kas:** baris pertama memakai label asal, bukan lagi "Sisa kas awal" polos.
+  - **Pemeriksaan:** "Sisa Kas Awal" di Posisi Kas memakai label asal. "Saldo Awal" di
+    Pemeriksaan Kas menjadi *"Sisa kas awal pembukuan — {label manual §5.8a}"*. Ditambah baris
+    **Status buku**: tahun-tahun dalam rentang beserta Ditutup {tanggal} / Belum ditutup.
+- **Buku Kas lintas tahun.** Bila rentang melewati 31 Desember → 1 Januari, sebelum catatan
+  pertama tahun baru disisipkan dua baris tebal: *"Sisa kas akhir T (Tutup Buku {tanggal})"*
+  atau *"(belum ditutup)"*, lalu *"Sisa kas awal T+1"*. Saldo berjalan bersambung, angkanya sama.
+- **Urutan** (`?urut=tanggal-asc|tanggal-desc`, bawaan `tanggal-asc`) berlaku untuk `buku-kas`,
+  `rincian-jenis`, dan daftar perubahan di `pemeriksaan`. Bilah cetak menampilkan pilihan
+  *Terlama dulu / Terbaru dulu*, yang memuat ulang halaman dengan parameter itu. Tombol Cetak di
+  Laporan **tidak** meneruskan `urut` halaman Laporan. Di Buku Kas, saldo berjalan selalu
+  dihitung dari yang terlama. Pada *Terbaru dulu* baris-barisnya hanya dibalik. Baris sisa kas
+  awal tetap di atas, dan baris jumlah serta sisa akhir tetap di bawah.
+- **Rincian Kas per Jenis** (`rincian-jenis`):
+  - Mengikuti penyaring jenis, cara bayar, dan penyetor seperti di layar (`kondisiPenyaring`
+    yang sama dengan rumus laporan), jadi bisa dicetak untuk satu jenis saja. Penyaring aktif
+    dicetak di bawah kop: *"Hanya menampilkan: Jenis: … · Cara bayar: … · Penyetor: …"*.
+  - Uang masuk dulu, lalu uang keluar. Jenis diurutkan menurut `jenis.urutan`. Jenis tanpa
+    catatan dalam rentang tidak ditampilkan.
+  - Per jenis: subjudul (nama jenis · arah), tabel *No · Tanggal · No. Bukti · Keterangan ·
+    Jumlah*, dan baris subtotal dengan jumlah catatan. Nomor urut dimulai dari 1 di setiap
+    jenis. Subjudul tidak boleh terpisah dari baris pertamanya di pergantian halaman
+    (`break-after: avoid`).
+  - Keterangan memuat nama pihak, penyetor, dan "Setoran {nomor}" bila bagian setoran
+    kolektif. Setoran tidak dikelompokkan di sini.
+  - Di akhir: tabel **Rekap per Jenis** (nama, jumlah catatan, total), total masuk dan total
+    keluar, lalu Sisa Kas Awal (dengan label asal) + Masuk − Keluar = Sisa Kas Akhir, dan blok
+    tanda tangan.
+  - Bila penyaring aktif, kalimat yang sama dengan halaman Laporan dicetak: Sisa Kas Awal dan
+    Akhir tidak ikut disaring.
+- **Berita Acara Tutup Buku** (`tutup-buku`):
+  - Hanya untuk tahun berstatus `ditutup`. Tahun lain mengalihkan ke `/tutup-buku` dengan pesan.
+  - Isinya:
+    - kop "Tahun Buku T";
+    - angka beku (sisa awal dengan label asal, masuk, keluar, sisa akhir, jumlah catatan);
+    - rincian per jenis masuk dan keluar (total saja);
+    - hasil Pemeriksaan Kas saat ditutup;
+    - uang nyata (tunai, rekening, jumlah, selisih) atau *"Uang nyata tidak dihitung"*;
+    - catatan;
+    - kalimat penutup *"Dengan ini buku kas tahun T ditutup pada {tanggal} dengan sisa kas
+      Rp X ({terbilang}), yang menjadi sisa kas awal tahun T+1."*;
+    - blok tanda tangan.
+  - Bila penjaga mendeteksi perubahan, peringatannya dicetak menonjol di bawah kop.
 
 - Kop berisi nama STM, alamat, judul dokumen, dan kalimat rentang tanggal.
 - `thead { display: table-header-group }` supaya judul kolom berulang tiap halaman.
@@ -746,7 +981,8 @@ Ketentuan:
 - Sediakan juga tombol **Simpan sebagai PDF** yang memanggil `webContents.printToPDF`
   lewat IPC Electron, sehingga menghasilkan berkas langsung dengan nama deskriptif
   (`Laporan-Ringkas-Januari-2026.pdf`). Nama berkas penting karena hasilnya akan dikirim
-  lewat WhatsApp.
+  lewat WhatsApp. Dokumen baru: `Rincian-Kas-per-Jenis-{rentang}.pdf` dan
+  `Berita-Acara-Tutup-Buku-{T}.pdf`.
 
 ## 8. Cadangan data
 
@@ -786,6 +1022,10 @@ sebagai `cadangan/unggah-*.db`, atau salah satu berkas di daftar cadangan.
 
 Langkah 2 penting. Memulihkan cadangan lama tanpa melihat isinya adalah cara paling mudah
 kehilangan sebulan pencatatan tanpa sadar.
+
+Tabel `tutup_buku` ikut di dalam berkas cadangan, jadi status buku ikut kembali ke keadaan saat
+cadangan dibuat. Ringkasan langkah 2 juga menampilkan tahun terakhir yang ditutup dalam berkas
+itu. Setelah pulih, penjaga §5.8b butir 8 berjalan seperti biasa.
 
 ## 9. Berkas bukti
 

@@ -32,3 +32,8 @@ export function semuaJenis(): BarisJenis[] {
     .all()
     .map((b) => ({ ...b, dipakai: Number(b.dipakai) }))
 }
+
+/** Satu jenis menurut id (termasuk nonaktif) — mis. untuk keterangan penyaring di cetakan. */
+export function ambilJenis(id: number): Jenis | null {
+  return db.select().from(jenis).where(eq(jenis.id, id)).get() ?? null
+}

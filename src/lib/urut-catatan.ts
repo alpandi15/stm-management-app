@@ -10,6 +10,18 @@ export function bacaUrut(v: string | undefined, bawaan: UrutCatatan = URUT_BAWAA
   return (URUT_CATATAN as readonly string[]).includes(v ?? '') ? (v as UrutCatatan) : bawaan
 }
 
+/**
+ * Urutan dokumen cetak (docs/02 §5.1d1, §7): bawaan tanggal terlama dulu. Terpisah dari urutan
+ * halaman Laporan — urutan di layar tidak ikut ke cetakan.
+ */
+export const URUT_CETAK = ['tanggal-asc', 'tanggal-desc'] as const
+export type UrutCetak = (typeof URUT_CETAK)[number]
+export const URUT_CETAK_BAWAAN: UrutCetak = 'tanggal-asc'
+
+export function bacaUrutCetak(v: string | undefined): UrutCetak {
+  return (URUT_CETAK as readonly string[]).includes(v ?? '') ? (v as UrutCetak) : URUT_CETAK_BAWAAN
+}
+
 /** Pilihan jumlah baris per halaman (URL `?n=`); bawaan 25. */
 export const PER_HALAMAN_PILIHAN = [10, 25, 50, 100] as const
 export const PER_HALAMAN_BAWAAN = 25

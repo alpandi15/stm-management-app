@@ -26,7 +26,13 @@ export type TitikLaporan = { kunci: string; label: string; masuk: number; keluar
 
 const belumDihapus = () => isNull(transaksi.dihapusPada)
 
-function kondisiPenyaring(p?: PenyaringLaporan): SQL | undefined {
+/** Apakah penyaring benar-benar mempersempit catatan (bukan sekadar objek kosong). */
+export function adaPenyaring(p?: PenyaringLaporan): boolean {
+  return !!p && !!(p.jenisId || p.metode || p.cari?.trim() || p.penyetor)
+}
+
+/** Kondisi SQL penyaring laporan — dipakai juga oleh query cetak supaya irisannya identik. */
+export function kondisiPenyaring(p?: PenyaringLaporan): SQL | undefined {
   if (!p) return undefined
   const cari = p.cari?.trim()
   return and(
@@ -68,7 +74,8 @@ export function ringkasanPeriode(db: Db, saldoAwal: number, rentang: Rentang, pe
   const sebelum = totalSebelum(db, rentang.awal)
   const sisaAwal = saldoAwal + sebelum.masuk - sebelum.keluar
   const tersaring = totalDalamRentang(db, rentang, penyaring)
-  const semua = penyaring && (penyaring.jenisId || penyaring.metode || penyaring.cari) ? totalDalamRentang(db, rentang) : tersaring
+  // Penyetor juga penyaring: dulu terlewat, sehingga Sisa Kas Akhir ikut tersaring per penyetor
+  const semua = adaPenyaring(penyaring) ? totalDalamRentang(db, rentang) : tersaring
   return {
     sisaAwal,
     masuk: tersaring.masuk,

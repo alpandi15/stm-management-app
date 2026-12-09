@@ -63,6 +63,21 @@ test('sisa kas awal/akhir mengabaikan penyaring jenis; masuk/keluar mengikutinya
   assert.equal(r.sisaAkhir, 1300) // 1000 + 500 − 200, tanpa penyaring
 })
 
+test('penyaring penyetor: masuk/keluar tersaring, Sisa Kas Akhir tetap posisi kas sebenarnya', () => {
+  const { db, catat, iuran, santunan } = dbUji()
+  const rahmat = db.insert(schema.anggota).values({ nama: 'Rahmat', dibuatPada: 0 }).returning().get().id
+  catat('2026-02-01', 'masuk', iuran, 1000, { penyetorAnggotaId: rahmat })
+  catat('2026-02-02', 'masuk', iuran, 500)
+  catat('2026-02-03', 'keluar', santunan, 200)
+  const r = ringkasanPeriode(db, 100, rentangPeriode('bulanan', '2026-02-01'), { penyetor: rahmat })
+  assert.equal(r.masuk, 1000)
+  assert.equal(r.keluar, 0)
+  assert.equal(r.sisaAkhir, 1400) // 100 + 1000 + 500 − 200, tanpa penyaring
+  const b = ringkasanPeriode(db, 100, rentangPeriode('bulanan', '2026-02-01'), { penyetor: 'bendahara' })
+  assert.equal(b.masuk, 500)
+  assert.equal(b.sisaAkhir, 1400)
+})
+
 test('catatan terhapus tidak ikut di mana pun', () => {
   const { db, catat, iuran } = dbUji()
   catat('2026-02-01', 'masuk', iuran, 1000)

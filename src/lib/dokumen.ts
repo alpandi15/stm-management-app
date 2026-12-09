@@ -1,12 +1,13 @@
 import { formatBulan, type Periode, type Rentang } from './tanggal'
 
-export const DOKUMEN = ['ringkas', 'buku-kas', 'pemeriksaan'] as const
+export const DOKUMEN = ['ringkas', 'buku-kas', 'rincian-jenis', 'pemeriksaan'] as const
 export type Dokumen = (typeof DOKUMEN)[number]
 
-export const INFO_DOKUMEN: Record<Dokumen, { judul: string; orientasi: 'potret' | 'lanskap'; keterangan: string }> = {
-  ringkas: { judul: 'Laporan Ringkas Kas', orientasi: 'potret', keterangan: 'Ringkasan, rincian per jenis, tanda tangan' },
-  'buku-kas': { judul: 'Buku Kas', orientasi: 'lanskap', keterangan: 'Seluruh catatan dengan saldo berjalan' },
-  pemeriksaan: { judul: 'Berita Acara Pemeriksaan Kas', orientasi: 'potret', keterangan: 'Hasil pemeriksaan, daftar perubahan, tanda tangan' },
+export const INFO_DOKUMEN: Record<Dokumen, { judul: string; orientasi: 'potret' | 'lanskap'; keterangan: string; punyaUrutan: boolean }> = {
+  ringkas: { judul: 'Laporan Ringkas Kas', orientasi: 'potret', keterangan: 'Ringkasan, rincian per jenis, tanda tangan', punyaUrutan: false },
+  'buku-kas': { judul: 'Buku Kas', orientasi: 'lanskap', keterangan: 'Seluruh catatan dengan saldo berjalan', punyaUrutan: true },
+  'rincian-jenis': { judul: 'Rincian Kas per Jenis', orientasi: 'potret', keterangan: 'Catatan dikelompokkan per jenis, dengan subtotal', punyaUrutan: true },
+  pemeriksaan: { judul: 'Berita Acara Pemeriksaan Kas', orientasi: 'potret', keterangan: 'Hasil pemeriksaan, daftar perubahan, tanda tangan', punyaUrutan: true },
 }
 
 export function apakahDokumen(s: string): s is Dokumen {
@@ -15,7 +16,7 @@ export function apakahDokumen(s: string): s is Dokumen {
 
 /** Nama berkas PDF deskriptif — hasilnya dikirim lewat WhatsApp (docs/02 §7). */
 export function namaBerkasDokumen(dokumen: Dokumen, periode: Periode, rentang: Rentang): string {
-  const dasar = { ringkas: 'Laporan-Ringkas', 'buku-kas': 'Buku-Kas', pemeriksaan: 'Pemeriksaan-Kas' }[dokumen]
+  const dasar = { ringkas: 'Laporan-Ringkas', 'buku-kas': 'Buku-Kas', 'rincian-jenis': 'Rincian-Kas-per-Jenis', pemeriksaan: 'Pemeriksaan-Kas' }[dokumen]
   const bersih = (s: string) => s.replace(/\s+/g, '-')
   let rentangTeks: string
   if (periode === 'bulanan') rentangTeks = bersih(formatBulan(rentang.awal))

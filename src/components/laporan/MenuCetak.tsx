@@ -6,10 +6,16 @@ import { DOKUMEN, INFO_DOKUMEN } from '@/lib/dokumen'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-/** Tombol Cetak di kanan atas Laporan: pilihan tiga dokumen, membawa rentang & penyaring yang sedang tampil. */
+/**
+ * Tombol Cetak di kanan atas Laporan: pilihan dokumen, membawa rentang & penyaring yang sedang
+ * tampil. Urutan, halaman, dan jumlah baris tabel Laporan TIDAK dibawa — cetakan punya urutan
+ * sendiri, bawaan terlama dulu (docs/02 §7).
+ */
 export function MenuCetak() {
   const params = useSearchParams()
-  const q = params.toString()
+  const salinan = new URLSearchParams(params.toString())
+  for (const k of ['urut', 'hal', 'n']) salinan.delete(k)
+  const q = salinan.toString()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

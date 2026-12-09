@@ -15,7 +15,12 @@
   thead { display: table-header-group; }
   tfoot { display: table-footer-group; }
   tr, .tanda-tangan { break-inside: avoid; page-break-inside: avoid; }
-  h2 { break-after: avoid; page-break-after: avoid; }
+  h2, h3 { break-after: avoid; page-break-after: avoid; }
+  /* Rincian per Jenis: subjudul jenis tidak boleh tertinggal sendirian di dasar halaman */
+  .kelompok-jenis h3 + table thead, .kelompok-jenis h3 + table tbody tr:first-child { break-before: avoid; page-break-before: avoid; }
+  /* …dan baris subtotal tidak terlempar sendirian ke halaman berikutnya */
+  .kelompok-jenis tr.total { break-before: avoid; page-break-before: avoid; }
+  .rekap-jenis { break-inside: avoid; page-break-inside: avoid; }
   a { color: inherit; text-decoration: none; }
 }
 
